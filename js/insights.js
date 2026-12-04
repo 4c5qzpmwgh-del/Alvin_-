@@ -175,7 +175,7 @@ export function snapshotNetWorth() {
   const data = getData();
   if (!data.investments.length) return;
   data.netWorthHistory[monthKey()] = { invest: Math.round(investTotals(data).value) };
-  save();
+  save({ touch: false }); // 衍生資料，不算使用者的變更
 }
 
 export function netWorthNow(data) {
@@ -302,6 +302,6 @@ export function checkBadges() {
     try { ok = b.test(data, ctx); } catch { /* ignore */ }
     if (ok) { data.badges[b.id] = new Date().toISOString(); fresh.push(b); }
   }
-  if (fresh.length) save();
+  if (fresh.length) save({ touch: false });
   return fresh;
 }

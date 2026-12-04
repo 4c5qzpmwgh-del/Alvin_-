@@ -386,13 +386,14 @@
 
         <div class="sheet">
           <div class="sheet-head"><h2>雲端同步</h2><span class="muted mono">GitHub Gist</span></div>
-          <p class="note">資料存到你 GitHub 帳號下的私人 Gist。建立一組只勾選 <code>gist</code> 權限的 Token 填入即可；Token 只保存在這台裝置，不會被上傳。</p>
+          <p class="note">資料存到你 GitHub 帳號下的私人 Gist。建立一組只勾選 <code>gist</code> 權限的 Token 填入，按一次「上傳到雲端」之後就會自動同步。Token 只保存在這台裝置，不會被上傳。</p>
           <label class="field"><span>GitHub Token</span><input type="password" id="cloud-token" autocomplete="off" placeholder="ghp_… / github_pat_…" /></label>
           <label class="field"><span>Gist ID</span><input type="text" id="cloud-gist" placeholder="首次上傳後自動產生；換裝置時貼上" /></label>
           <div class="actions">
             <button type="button" id="cloud-save" class="btn primary">上傳到雲端</button>
             <button type="button" id="cloud-load" class="btn">從雲端導入</button>
           </div>
+          <label class="toggle"><input type="checkbox" id="set-autosync" /><span class="sw"></span>自動同步（每次變更後自動上傳；開啟 App 時自動載入其他裝置的新資料）</label>
           <p class="status mono" id="cloud-status"></p>
 
           <h3 class="sub">本地備份</h3>

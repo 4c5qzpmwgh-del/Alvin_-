@@ -120,7 +120,7 @@ function checkAlerts() {
       dirty = true;
     }
   }
-  if (dirty) save();
+  if (dirty) save({ touch: false });
 }
 
 let refreshing = false;

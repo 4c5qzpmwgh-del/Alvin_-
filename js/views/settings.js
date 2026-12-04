@@ -6,6 +6,7 @@ import {
 import { classify } from '../rules.js';
 import { holdingValue } from '../insights.js';
 import { uploadToCloud, downloadFromCloud } from '../cloud.js';
+import { syncedNow, pullIfNewer, autoSyncReady } from '../sync.js';
 import { toast } from '../messages.js';
 import { $, esc, today, ICON, download, changed } from '../ui.js';
 
@@ -32,6 +33,7 @@ export function renderSettings() {
   $('set-proxy').value = s.proxy || DEFAULT_PROXY;
   $('cloud-token').value = getToken();
   $('cloud-gist').value = s.gistId || '';
+  $('set-autosync').checked = s.autoSync !== false;
   renderCategories();
 }
 
@@ -126,17 +128,28 @@ export function initSettings({ syncState }) {
   const syncInputs = () => {
     setToken($('cloud-token').value.trim());
     getData().settings.gistId = $('cloud-gist').value.trim();
-    save();
+    save({ touch: false, silent: true });
   };
+  // 填好 Token 與 Gist ID 後就自動檢查雲端（新裝置會直接載入資料）
+  ['cloud-token', 'cloud-gist'].forEach(id => $(id).addEventListener('change', () => {
+    syncInputs();
+    if (autoSyncReady()) pullIfNewer({ force: true });
+  }));
+  $('set-autosync').addEventListener('change', e => {
+    getData().settings.autoSync = e.target.checked;
+    save({ touch: false, silent: true });
+    if (e.target.checked && autoSyncReady()) { pullIfNewer({ force: true }); toast('info', 'SYNC', '已開啟自動同步', '', { ms: 3000 }); }
+    else if (!e.target.checked) setSyncState('', '自動同步已關閉');
+  });
   $('cloud-save').addEventListener('click', async () => {
     syncInputs();
     cloudStatus('上傳中…'); setSyncState('busy', '同步中');
     try {
-      const gist = await uploadToCloud();
+      const { gist } = await uploadToCloud();
+      syncedNow();
       $('cloud-gist').value = gist.id;
       cloudStatus(`已上傳 · ${new Date().toLocaleString('zh-TW', { hour12: false })}`, 'ok');
-      setSyncState('ok', '已同步雲端');
-      toast('praise', 'CLOUD', '資料已上傳到雲端', `Gist ID：${gist.id}\n換裝置時貼上此 ID 即可導入。`, { ms: 7000 });
+      toast('praise', 'CLOUD', '資料已上傳到雲端', `Gist ID：${gist.id}\n${getData().settings.autoSync !== false ? '之後的變更會自動同步。' : ''}換裝置時貼上此 ID 即可導入。`, { ms: 7000 });
     } catch (err) {
       cloudStatus(err.message, 'err'); setSyncState('err', '同步失敗');
     }
@@ -147,9 +160,9 @@ export function initSettings({ syncState }) {
     cloudStatus('下載中…'); setSyncState('busy', '同步中');
     try {
       const d = await downloadFromCloud($('cloud-gist').value);
+      syncedNow();
       changed({ reset: true });
       cloudStatus(`已導入 ${d.transactions.length} 筆記錄、${d.investments.length} 筆投資`, 'ok');
-      setSyncState('ok', '已同步雲端');
     } catch (err) {
       cloudStatus(err.message, 'err'); setSyncState('err', '同步失敗');
     }
@@ -166,6 +179,7 @@ export function initSettings({ syncState }) {
       const parsed = normalize(JSON.parse(await file.text()));
       if (!confirm(`將導入 ${parsed.transactions.length} 筆記錄、${parsed.investments.length} 筆投資，並覆蓋目前資料。確定嗎？`)) return;
       replaceData(parsed);
+      save(); // 視為本機的新變更，開啟自動同步時會上傳
       changed({ reset: true });
       toast('praise', 'IMPORT', '資料已導入', '', { ms: 3500 });
     } catch (err) {

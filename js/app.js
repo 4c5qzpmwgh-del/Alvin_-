@@ -1,5 +1,5 @@
 // 主程式：分頁切換、全域狀態列、資料變更後的重繪、啟動時的檢查
-import { getData, save, getToken } from './store.js';
+import { getData, save } from './store.js';
 import { monthKey, addMonths } from './rules.js';
 import { toast, shout, checkMonthlyBudget } from './messages.js';
 import { applyRecurring, checkBadges, streakInfo, reportCard, recurringSummary } from './insights.js';
@@ -9,6 +9,7 @@ import { initStats, renderStats, setStatsMonth } from './views/stats.js';
 import { initGoals, renderGoalsPage } from './views/goals.js';
 import { initInvest, renderInvest, maybeAutoRefreshQuotes } from './views/invest.js';
 import { initSettings, renderSettings } from './views/settings.js';
+import { initAutoSync } from './sync.js';
 
 /* =========================================================
    分頁與轉場（交叉淡入淡出）
@@ -145,7 +146,7 @@ function startupChecks() {
   if (data.reportSeen < last) {
     const r = reportCard(data, last);
     data.reportSeen = last;
-    save();
+    save({ touch: false });
     if (r) {
       toast(r.grade <= 'B' ? 'praise' : 'roast', `REPORT · ${Number(last.slice(5))} 月成績`, `${r.grade} · ${r.score} 分`, `${r.comment}\n點這裡看完整報告。`, {
         ms: 7000, low: true,
@@ -170,7 +171,6 @@ function startupChecks() {
 /* =========================================================
    啟動
    ========================================================= */
-const addedRecurring = applyRecurring();
 initClock();
 initLedger();
 initStats();
@@ -179,10 +179,21 @@ initInvest();
 initSettings({ syncState: setSyncState });
 renderAll();
 initTabs();
-if (getData().settings.gistId && getToken()) setSyncState('ok', '雲端已設定');
-if (addedRecurring) toast('info', 'RECURRING', `固定收支已自動入帳 ${addedRecurring} 筆`, '', { ms: 4000, low: true });
-setTimeout(startupChecks, 800);
-if (getData().investments.length) maybeAutoRefreshQuotes();
+// 先和雲端比對（最多等 6 秒），再補固定收支與啟動提醒，避免在同步前就產生本機變更
+const synced = initAutoSync({
+  state: setSyncState,
+  toast,
+  imported: () => { applyRecurring(); renderAll(); renderSettings(); },
+});
+Promise.race([synced, new Promise(r => setTimeout(r, 6000))]).then(() => {
+  const added = applyRecurring();
+  if (added) {
+    renderAll();
+    toast('info', 'RECURRING', `固定收支已自動入帳 ${added} 筆`, '', { ms: 4000, low: true });
+  }
+  setTimeout(startupChecks, 300);
+  if (getData().investments.length) maybeAutoRefreshQuotes();
+});
 
 // 跨日時補上固定收支（App 一直開著的情況）
 setInterval(() => { if (applyRecurring()) renderAll(); }, 30 * 60 * 1000);

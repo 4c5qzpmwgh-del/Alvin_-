@@ -54,7 +54,7 @@ export async function refreshAll(onProgress) {
       failed.push({ symbol: `${cur}/TWD 匯率`, error: e.message });
     }
   }));
-  save();
+  save({ touch: false }); // 報價是快取，不算使用者的變更
   return { ok, failed };
 }
 

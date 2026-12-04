@@ -33,10 +33,11 @@ function defaultData() {
       categories: { expense: [...DEFAULT_EXPENSE_CATEGORIES], income: [...DEFAULT_INCOME_CATEGORIES] },
       notify: false,
       roast: true,
+      autoSync: true,
       proxy: DEFAULT_PROXY,
       gistId: '',
     },
-    updatedAt: new Date().toISOString(),
+    updatedAt: '', // 空字串＝從未編輯過（同步時用來判斷新裝置）
   };
 }
 
@@ -91,14 +92,24 @@ let data = load();
 
 export function getData() { return data; }
 
-export function save() {
-  data.updatedAt = new Date().toISOString();
+const saveListeners = [];
+/** 資料儲存後通知（自動同步用） */
+export const onSave = fn => saveListeners.push(fn);
+
+/**
+ * touch：是否更新 updatedAt（同步寫入時不更新，才能比較哪邊比較新）
+ * silent：不通知 onSave（避免同步寫入又觸發一次上傳）
+ */
+export function save({ touch = true, silent = false } = {}) {
+  if (touch) data.updatedAt = new Date().toISOString();
   localStorage.setItem(KEY, JSON.stringify(data));
+  if (!silent) saveListeners.forEach(fn => fn());
 }
 
-export function replaceData(input) {
+/** 用匯入的資料取代本機資料（保留對方的 updatedAt） */
+export function replaceData(input, { silent = true } = {}) {
   data = normalize(input);
-  save();
+  save({ touch: false, silent });
 }
 
 export function uid() {
