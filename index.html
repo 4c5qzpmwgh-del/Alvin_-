@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0b0d" />
+  <title>LEDGER — 個人財務終端</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <div class="brand-name">LEDGER</div>
+        <div class="brand-sub">Personal Finance Terminal</div>
+      </div>
+    </div>
+
+    <nav class="nav" role="tablist" aria-label="分頁">
+      <span class="nav-indicator" aria-hidden="true"></span>
+      <button class="tab active" role="tab" data-tab="ledger"><i>01</i><span>記賬</span><em>Ledger</em></button>
+      <button class="tab" role="tab" data-tab="stats"><i>02</i><span>統計</span><em>Analytics</em></button>
+      <button class="tab" role="tab" data-tab="invest"><i>03</i><span>投資</span><em>Portfolio</em></button>
+      <button class="tab" role="tab" data-tab="settings"><i>04</i><span>設定</span><em>Sync</em></button>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="sync-state" id="sync-state"><span class="dot"></span><span>本機儲存</span></div>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <!-- ================= 01 記賬 ================= -->
+    <section id="tab-ledger" class="panel active" role="tabpanel">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">01 / Ledger</p>
+          <h1>記賬</h1>
+        </div>
+        <input type="month" id="ledger-month" class="month-pick" aria-label="選擇月份" />
+      </header>
+
+      <div class="metrics">
+        <div class="metric"><span class="k">收入</span><span class="v pos" id="sum-income">0</span></div>
+        <div class="metric"><span class="k">支出</span><span class="v neg" id="sum-expense">0</span></div>
+        <div class="metric"><span class="k">本月結餘</span><span class="v" id="sum-balance">0</span></div>
+        <div class="metric">
+          <span class="k">預算剩餘</span><span class="v" id="sum-budget-left">0</span>
+          <div class="meter"><div class="meter-fill" id="budget-bar"></div></div>
+        </div>
+      </div>
+
+      <div class="split">
+        <form id="tx-form" class="sheet">
+          <div class="sheet-head"><h2 id="tx-form-title">新增記錄</h2></div>
+          <input type="hidden" id="tx-id" />
+          <div class="seg" role="radiogroup" aria-label="類型">
+            <input type="radio" name="tx-type" id="tx-type-expense" value="expense" checked />
+            <label for="tx-type-expense">支出</label>
+            <input type="radio" name="tx-type" id="tx-type-income" value="income" />
+            <label for="tx-type-income">收入</label>
+            <span class="seg-thumb" aria-hidden="true"></span>
+          </div>
+          <label class="field amount-field">
+            <span>金額</span>
+            <div class="amount-wrap"><b>NT$</b><input type="number" id="tx-amount" min="0" step="1" inputmode="decimal" required placeholder="0" /></div>
+          </label>
+          <div class="field">
+            <span>分類</span>
+            <div class="chips" id="tx-category"></div>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>日期</span><input type="date" id="tx-date" required /></label>
+            <label class="field"><span>備註</span><input type="text" id="tx-note" maxlength="100" placeholder="選填" /></label>
+          </div>
+          <p class="limit-hint" id="tx-limit-hint"></p>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="tx-submit">記一筆</button>
+            <button type="button" class="btn ghost" id="tx-cancel" hidden>取消編輯</button>
+          </div>
+        </form>
+
+        <div class="sheet">
+          <div class="sheet-head">
+            <h2>明細</h2>
+            <div class="filter" role="group" aria-label="篩選">
+              <button class="f active" data-filter="all">全部</button>
+              <button class="f" data-filter="expense">支出</button>
+              <button class="f" data-filter="income">收入</button>
+              <button class="f" data-filter="waste">超標</button>
+            </div>
+          </div>
+          <ol class="tx-list" id="tx-list"></ol>
+          <p class="empty" id="tx-empty">本月尚無記錄</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 02 統計 ================= -->
+    <section id="tab-stats" class="panel" role="tabpanel">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">02 / Analytics</p>
+          <h1>統計</h1>
+        </div>
+        <input type="month" id="stats-month" class="month-pick" aria-label="選擇月份" />
+      </header>
+
+      <div class="metrics">
+        <div class="metric"><span class="k">花了</span><span class="v neg" id="st-expense">0</span></div>
+        <div class="metric"><span class="k">賺了</span><span class="v pos" id="st-income">0</span></div>
+        <div class="metric"><span class="k">結餘</span><span class="v" id="st-balance">0</span></div>
+        <div class="metric"><span class="k">本可省下</span><span class="v warn" id="st-wasted">0</span></div>
+      </div>
+
+      <div class="verdict" id="st-verdict"></div>
+
+      <div class="split even">
+        <div class="sheet">
+          <div class="sheet-head"><h2>支出結構</h2></div>
+          <div class="donut-wrap">
+            <svg id="st-donut" viewBox="0 0 120 120" class="donut" role="img" aria-label="支出分類比例"></svg>
+            <ul class="legend" id="st-categories"></ul>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head"><h2>消費檢核</h2></div>
+          <div class="check-grid" id="st-check-summary"></div>
+          <h3 class="sub">不必要的消費</h3>
+          <ol class="flagged" id="st-flagged"></ol>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head"><h2>每日支出</h2><span class="muted mono" id="st-daily-avg"></span></div>
+        <div id="st-daily" class="daily-chart"></div>
+      </div>
+    </section>
+
+    <!-- ================= 03 投資 ================= -->
+    <section id="tab-invest" class="panel" role="tabpanel">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">03 / Portfolio</p>
+          <h1>投資</h1>
+        </div>
+        <button id="inv-refresh" class="btn primary">更新報價</button>
+      </header>
+
+      <div class="metrics">
+        <div class="metric"><span class="k">投入成本</span><span class="v" id="inv-cost">0</span></div>
+        <div class="metric"><span class="k">目前市值</span><span class="v" id="inv-value">0</span></div>
+        <div class="metric"><span class="k">未實現損益</span><span class="v" id="inv-pl">0</span></div>
+        <div class="metric"><span class="k">報酬率</span><span class="v" id="inv-roi">0%</span></div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head"><h2>持倉</h2><span class="muted mono" id="inv-status"></span></div>
+        <div class="holdings" id="inv-list"></div>
+        <p class="empty" id="inv-empty">尚未記錄任何投資</p>
+      </div>
+
+      <form id="inv-form" class="sheet">
+        <div class="sheet-head"><h2 id="inv-form-title">新增持倉</h2></div>
+        <input type="hidden" id="inv-id" />
+        <div class="field-row three">
+          <label class="field"><span>代號</span><input type="text" id="inv-symbol" required placeholder="2330.TW" autocapitalize="characters" /></label>
+          <label class="field"><span>名稱</span><input type="text" id="inv-name" placeholder="選填，可自動帶入" /></label>
+          <label class="field"><span>類型</span>
+            <select id="inv-kind">
+              <option value="stock">股票</option>
+              <option value="etf">ETF</option>
+              <option value="fund">基金</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-row three">
+          <label class="field"><span>持有數量</span><input type="number" id="inv-units" min="0" step="any" required /></label>
+          <label class="field"><span>平均成本</span><input type="number" id="inv-cost-price" min="0" step="any" required /></label>
+          <label class="field"><span>手動價格</span><input type="number" id="inv-manual" min="0" step="any" placeholder="抓不到報價時使用" /></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="inv-submit">加入持倉</button>
+          <button type="button" class="btn ghost" id="inv-cancel" hidden>取消編輯</button>
+        </div>
+        <p class="note">代號採 Yahoo Finance 格式：上市 <code>2330.TW</code>、上櫃 <code>6488.TWO</code>、美股 <code>VOO</code>。抓不到報價的基金可填手動價格。</p>
+      </form>
+    </section>
+
+    <!-- ================= 04 設定 / 雲端 ================= -->
+    <section id="tab-settings" class="panel" role="tabpanel">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">04 / Sync &amp; Rules</p>
+          <h1>設定</h1>
+        </div>
+      </header>
+
+      <div class="split even">
+        <form class="sheet" id="settings-form">
+          <div class="sheet-head"><h2>預算與檢核規則</h2></div>
+          <label class="field"><span>每月總預算</span><input type="number" id="set-budget" min="0" step="1" /></label>
+          <h3 class="sub">每筆上限 · 超過即判定為不必要消費 · 留空不檢核</h3>
+          <div id="set-rules" class="rules"></div>
+          <label class="toggle"><input type="checkbox" id="set-roast" /><span class="sw"></span>嘲諷 / 誇獎機制</label>
+          <label class="toggle"><input type="checkbox" id="set-notify" /><span class="sw"></span>系統通知（App 在背景也會跳出）</label>
+          <div class="actions"><button type="submit" class="btn primary">儲存設定</button></div>
+        </form>
+
+        <div class="sheet">
+          <div class="sheet-head"><h2>雲端同步</h2><span class="muted mono">GitHub Gist</span></div>
+          <p class="note">資料存到你 GitHub 帳號下的私人 Gist。建立一組只勾選 <code>gist</code> 權限的 Token 填入即可；Token 只保存在這台裝置，不會被上傳。</p>
+          <label class="field"><span>GitHub Token</span><input type="password" id="cloud-token" autocomplete="off" placeholder="ghp_… / github_pat_…" /></label>
+          <label class="field"><span>Gist ID</span><input type="text" id="cloud-gist" placeholder="首次上傳後自動產生；換裝置時貼上" /></label>
+          <div class="actions">
+            <button type="button" id="cloud-save" class="btn primary">上傳到雲端</button>
+            <button type="button" id="cloud-load" class="btn">從雲端導入</button>
+          </div>
+          <p class="status mono" id="cloud-status"></p>
+
+          <h3 class="sub">本地備份</h3>
+          <div class="actions">
+            <button type="button" id="file-export" class="btn">匯出 JSON</button>
+            <label class="btn">匯入 JSON<input type="file" id="file-import" accept="application/json" hidden /></label>
+          </div>
+
+          <h3 class="sub">報價代理</h3>
+          <p class="note">瀏覽器無法直接讀取 Yahoo Finance（CORS 限制），需透過代理。可部署專案內的 <code>worker/cors-proxy.js</code> 到 Cloudflare Workers 取得專屬網址。</p>
+          <div class="inline">
+            <input type="text" id="set-proxy" aria-label="代理網址前綴" />
+            <button type="button" id="proxy-save" class="btn">儲存</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
