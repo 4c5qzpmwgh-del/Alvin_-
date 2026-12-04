@@ -1,6 +1,7 @@
 // 嘲諷 / 誇獎機制
 import { getData } from './store.js';
 import { classify, monthStats, monthKey } from './rules.js';
+import { goalDelay } from './insights.js';
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const fmt = n => Math.round(n).toLocaleString('zh-TW');
@@ -53,18 +54,33 @@ let showing = null;
  * 畫面內通知：右上角的小型通知條，一次只顯示一則，其餘排隊。
  * 同 key 的通知會互相取代（例如預算警告只保留最新一則）。
  */
-export function toast(kind, tag, title, body, { big = false, ms = 5000, onClick, key } = {}) {
-  const item = { kind, tag, title, body, big, ms, onClick, key };
+export function toast(kind, tag, title, body, { big = false, ms = 5000, onClick, key, low = false, urgent = false } = {}) {
+  const item = { kind, tag, title, body, big, ms, onClick, key, low, urgent };
   if (key) {
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].key === key) queue.splice(i, 1);
     if (showing?.item.key === key) { queue.unshift(item); showing.close(); return; }
   }
-  // 嘲諷優先插隊
-  const firstCalm = queue.findIndex(q => q.kind !== 'roast');
-  if (kind === 'roast' && firstCalm >= 0) queue.splice(firstCalm, 0, item);
-  else queue.push(item);
-  if (queue.length > 5) queue.length = 5;
-  if (!showing) next(); else updateMore();
+  // 優先順序：嘲諷、價格提醒 > 一般 > 低優先（啟動時的提醒）
+  const rank = it => (it.urgent || (it.kind === 'roast' && !it.low) ? 0 : it.low ? 2 : 1);
+  const at = queue.findIndex(q => rank(q) > rank(item));
+  if (at >= 0) queue.splice(at, 0, item); else queue.push(item);
+  // 太多時先丟掉低優先的，再丟最舊的一般通知；嘲諷與提醒永遠保留
+  while (queue.length > 8) {
+    let i = queue.findLastIndex(q => q.low);
+    if (i < 0) i = queue.findIndex(q => rank(q) === 1 && q !== item);
+    if (i < 0) break;
+    queue.splice(i, 1);
+  }
+  if (!showing) next();
+  else if (showing.item.low && !item.low) {
+    // 新的即時回饋取代正在顯示的低優先提醒（被取代的排回隊伍最後）
+    queue.push(showing.item);
+    showing.close();
+  } else {
+    updateMore();
+    // 後面還有排隊的，就讓目前這則提早結束（滑鼠停在上面時除外）
+    if (queue.length >= 2) showing.hurry();
+  }
 }
 
 function updateMore() {
@@ -80,7 +96,9 @@ function next() {
   const item = queue.shift();
   if (!item) { showing = null; return; }
   box ||= document.getElementById('toasts');
-  const { kind, tag, title, body, big, ms, onClick } = item;
+  const { kind, tag, title, body, big, onClick } = item;
+  // 還有很多則在排隊時，每則顯示短一點
+  const ms = queue.length >= 2 ? Math.min(item.ms, 2800) : item.ms;
 
   const el = document.createElement('div');
   el.className = `toast ${kind}${big ? ' big' : ''}`;
@@ -96,7 +114,7 @@ function next() {
   life.style.animationDuration = `${ms}ms`;
   el.append(life);
 
-  let timer, closed = false;
+  let timer, closed = false, hovered = false, endsAt = Date.now() + ms;
   const close = () => {
     if (closed) return;
     closed = true;
@@ -104,10 +122,18 @@ function next() {
     el.classList.add('out');
     setTimeout(() => { el.remove(); next(); }, 220);
   };
-  showing = { item, close, el };
+  const hurry = () => {
+    if (hovered || closed || endsAt - Date.now() < 1500) return;
+    clearTimeout(timer);
+    endsAt = Date.now() + 1500;
+    timer = setTimeout(close, 1500);
+    life.style.animation = 'none'; void life.offsetWidth;
+    life.style.animation = 'life 1.5s linear forwards';
+  };
+  showing = { item, close, el, hurry };
   el.addEventListener('click', () => { onClick?.(); close(); });
-  el.addEventListener('mouseenter', () => { clearTimeout(timer); life.style.animationPlayState = 'paused'; });
-  el.addEventListener('mouseleave', () => { timer = setTimeout(close, 1500); });
+  el.addEventListener('mouseenter', () => { hovered = true; clearTimeout(timer); life.style.animationPlayState = 'paused'; });
+  el.addEventListener('mouseleave', () => { hovered = false; timer = setTimeout(close, 1500); });
   timer = setTimeout(close, ms);
   box.replaceChildren(el);
   updateMore();
@@ -121,13 +147,17 @@ function systemNotify(title, body) {
   try { new Notification(title, { body, tag: 'ledger-roast' }); } catch { /* 部分瀏覽器不支援 */ }
 }
 
-function shout(kind, tag, title, body, opts) {
+/** 畫面內通知 + 背景時的系統通知 */
+export function shout(kind, tag, title, body, opts) {
   toast(kind, tag, title, body, opts);
   systemNotify(title, body);
 }
 
-/** 新增/編輯一筆支出後呼叫：先評單筆，再評整月預算 */
-export function reactToExpense(tx) {
+/**
+ * 新增/編輯一筆支出後呼叫：先評單筆，再評連續紀錄、儲蓄目標、整月預算
+ * ctx.prevStreak：這筆記錄之前的連續守住天數
+ */
+export function reactToExpense(tx, { prevStreak = 0 } = {}) {
   const data = getData();
   if (!data.settings.roast || tx.type !== 'expense') return;
   const c = classify(tx, data.settings.rules);
@@ -139,7 +169,13 @@ export function reactToExpense(tx) {
   };
   if (c.level === 'waste') {
     const pool = [...ROAST_TX, ...(ROAST_BY_CAT[tx.category] || []), ...(ROAST_BY_CAT[tx.category] || [])];
-    shout('roast', 'ROAST · 超標消費', fill(pick(pool), vars), fill(pick(ROAST_TX_ASK), vars), { big: true, ms: 6500 });
+    // 有儲蓄目標時，換算成「目標延後幾天」
+    const delay = goalDelay(data, c.over);
+    const ask = delay ? `你的「${delay.name}」又遠了 ${delay.days} 天。` : fill(pick(ROAST_TX_ASK), vars);
+    shout('roast', 'ROAST · 超標消費', fill(pick(pool), vars), ask, { big: true, ms: 6500 });
+    if (prevStreak >= 3) {
+      shout('roast', 'STREAK · 紀錄中斷', `連續 ${prevStreak} 天守住預算的紀錄，斷了。`, '一切歸零，明天重新開始吧。', { ms: 6000 });
+    }
   } else if (c.level === 'saving') {
     shout('praise', 'PRAISE · 低於上限 20%', fill(pick(PRAISE_SAVING), vars), '', { ms: 6000 });
   } else if (c.level === 'normal') {
@@ -163,10 +199,11 @@ export function checkMonthlyBudget(force = false) {
     over: fmt(st.expense - st.budget), left: fmt(st.budgetLeft),
     pct: Math.round(st.budgetRatio * 100),
   };
+  const low = !force; // 開啟 App 時的提醒不搶走即時回饋
   if (st.budgetRatio > 1) {
-    shout('roast', 'ALERT · 預算超支', fill(pick(ROAST_BUDGET), vars), '從現在起，請把每一筆非必要支出都砍掉。', { big: true, ms: 7000, key: 'budget' });
+    shout('roast', 'ALERT · 預算超支', fill(pick(ROAST_BUDGET), vars), '從現在起，請把每一筆非必要支出都砍掉。', { big: true, ms: 7000, key: 'budget', low });
   } else {
-    shout('roast', 'WARNING · 預算 80%', fill(pick(WARN_BUDGET), vars), '', { ms: 6000, key: 'budget' });
+    shout('roast', 'WARNING · 預算 80%', fill(pick(WARN_BUDGET), vars), '', { ms: 6000, key: 'budget', low });
   }
   localStorage.setItem(seenKey, today);
 }

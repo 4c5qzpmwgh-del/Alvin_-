@@ -12,10 +12,11 @@ export function txInMonth(transactions, month) {
  * - waste  ：超過每筆上限 → 不必要消費
  * - saving ：低於上限 20% 以上（≤ 上限 × 0.8）→ 節省
  * - normal ：在上限內
- * - none   ：該分類沒有設定上限
+ * - none   ：該分類沒有設定上限，或是固定支出
  */
 export function classify(tx, rules) {
   if (tx.type !== 'expense') return { level: 'none', label: '—' };
+  if (tx.recurringId) return { level: 'none', label: '固定' }; // 固定支出（房租、訂閱）不列入檢核
   const limit = Number(rules?.[tx.category]) || 0;
   if (!limit) return { level: 'none', label: '未設上限', limit: 0 };
   const amt = Number(tx.amount);
@@ -57,3 +58,13 @@ export function daysInMonth(month) {
   const [y, m] = month.split('-').map(Number);
   return new Date(y, m, 0).getDate();
 }
+
+/** 月份加減：addMonths('2026-01', -1) → '2025-12' */
+export function addMonths(month, n) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return monthKey(d);
+}
+
+export const dateKey = d =>
+  `${monthKey(d)}-${String(d.getDate()).padStart(2, '0')}`;

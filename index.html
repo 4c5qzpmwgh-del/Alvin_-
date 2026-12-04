@@ -23,11 +23,13 @@
       <span class="nav-indicator" aria-hidden="true"></span>
       <button class="tab active" role="tab" data-tab="ledger"><i>01</i><span>記賬</span><em>Ledger</em></button>
       <button class="tab" role="tab" data-tab="stats"><i>02</i><span>統計</span><em>Analytics</em></button>
-      <button class="tab" role="tab" data-tab="invest"><i>03</i><span>投資</span><em>Portfolio</em></button>
-      <button class="tab" role="tab" data-tab="settings"><i>04</i><span>設定</span><em>Sync</em></button>
+      <button class="tab" role="tab" data-tab="goals"><i>03</i><span>目標</span><em>Goals</em></button>
+      <button class="tab" role="tab" data-tab="invest"><i>04</i><span>投資</span><em>Portfolio</em></button>
+      <button class="tab" role="tab" data-tab="settings"><i>05</i><span>設定</span><em>Sync</em></button>
     </nav>
 
     <div class="rail-foot">
+      <div class="rail-streak" id="rail-streak"></div>
       <div class="clock" id="clock">--:--:--</div>
       <div class="sync-state" id="sync-state"><span class="dot"></span><span>本機儲存</span></div>
     </div>
@@ -55,47 +57,91 @@
       </div>
 
       <div class="split">
-        <form id="tx-form" class="sheet">
-          <div class="sheet-head"><h2 id="tx-form-title">新增記錄</h2></div>
-          <input type="hidden" id="tx-id" />
-          <div class="seg" role="radiogroup" aria-label="類型">
-            <input type="radio" name="tx-type" id="tx-type-expense" value="expense" checked />
-            <label for="tx-type-expense">支出</label>
-            <input type="radio" name="tx-type" id="tx-type-income" value="income" />
-            <label for="tx-type-income">收入</label>
-            <span class="seg-thumb" aria-hidden="true"></span>
+        <div class="stack">
+          <div class="sheet quick">
+            <div class="sheet-head"><h2>快速記帳</h2><span class="muted mono">點一下即記錄今天</span></div>
+            <div class="quick-list" id="quick-list"></div>
           </div>
-          <label class="field amount-field">
-            <span>金額</span>
-            <div class="amount-wrap"><b>NT$</b><input type="number" id="tx-amount" min="0" step="1" inputmode="decimal" required placeholder="0" /></div>
-          </label>
-          <div class="field">
-            <span>分類</span>
-            <div class="chips" id="tx-category"></div>
-          </div>
-          <div class="field-row">
-            <label class="field"><span>日期</span><input type="date" id="tx-date" required /></label>
-            <label class="field"><span>備註</span><input type="text" id="tx-note" maxlength="100" placeholder="選填" /></label>
-          </div>
-          <p class="limit-hint" id="tx-limit-hint"></p>
-          <div class="actions">
-            <button type="submit" class="btn primary" id="tx-submit">記一筆</button>
-            <button type="button" class="btn ghost" id="tx-cancel" hidden>取消編輯</button>
-          </div>
-        </form>
+
+          <form id="tx-form" class="sheet">
+            <div class="sheet-head"><h2 id="tx-form-title">新增記錄</h2></div>
+            <input type="hidden" id="tx-id" />
+            <div class="seg" role="radiogroup" aria-label="類型">
+              <input type="radio" name="tx-type" id="tx-type-expense" value="expense" checked />
+              <label for="tx-type-expense">支出</label>
+              <input type="radio" name="tx-type" id="tx-type-income" value="income" />
+              <label for="tx-type-income">收入</label>
+              <span class="seg-thumb" aria-hidden="true"></span>
+            </div>
+            <label class="field amount-field">
+              <span>金額</span>
+              <div class="amount-wrap"><b>NT$</b><input type="number" id="tx-amount" min="0" step="1" inputmode="decimal" required placeholder="0" /></div>
+            </label>
+            <div class="field">
+              <span>分類</span>
+              <div class="chips" id="tx-category"></div>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>日期</span><input type="date" id="tx-date" required /></label>
+              <label class="field"><span>備註</span><input type="text" id="tx-note" maxlength="100" placeholder="選填" /></label>
+            </div>
+            <p class="limit-hint" id="tx-limit-hint"></p>
+            <div class="actions">
+              <button type="submit" class="btn primary" id="tx-submit">記一筆</button>
+              <button type="button" class="btn ghost" id="tx-save-quick" title="把目前的內容存成快速記帳按鈕">存為快捷</button>
+              <button type="button" class="btn ghost" id="tx-cancel" hidden>取消編輯</button>
+            </div>
+          </form>
+        </div>
 
         <div class="sheet">
-          <div class="sheet-head">
+          <div class="sheet-head wrap">
             <h2>明細</h2>
-            <div class="filter" role="group" aria-label="篩選">
-              <button class="f active" data-filter="all">全部</button>
-              <button class="f" data-filter="expense">支出</button>
-              <button class="f" data-filter="income">收入</button>
-              <button class="f" data-filter="waste">超標</button>
+            <div class="tools">
+              <input type="search" id="tx-search" class="search" placeholder="搜尋備註、分類、金額（全部月份）" aria-label="搜尋" />
+              <div class="filter" role="group" aria-label="篩選">
+                <button class="f active" data-filter="all">全部</button>
+                <button class="f" data-filter="expense">支出</button>
+                <button class="f" data-filter="income">收入</button>
+                <button class="f" data-filter="waste">超標</button>
+              </div>
             </div>
           </div>
+          <p class="search-info mono" id="tx-search-info" hidden></p>
           <ol class="tx-list" id="tx-list"></ol>
           <p class="empty" id="tx-empty">本月尚無記錄</p>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head"><h2>固定收支 · 訂閱</h2><span class="muted mono">每月到期日自動入帳</span></div>
+        <div class="mini-metrics" id="rec-summary"></div>
+        <div class="split even tight">
+          <div>
+            <ol class="rec-list" id="rec-list"></ol>
+            <p class="empty" id="rec-empty">還沒有固定收支。房租、薪水、Netflix 都可以加進來。</p>
+          </div>
+          <form id="rec-form" class="rec-form">
+            <input type="hidden" id="rec-id" />
+            <div class="field-row">
+              <label class="field"><span>名稱</span><input type="text" id="rec-name" required maxlength="40" placeholder="Netflix / 房租 / 薪水" /></label>
+              <label class="field"><span>金額</span><input type="number" id="rec-amount" min="1" step="1" required /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>類型</span>
+                <select id="rec-type"><option value="expense">支出</option><option value="income">收入</option></select>
+              </label>
+              <label class="field"><span>分類</span><select id="rec-category"></select></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>每月幾號</span><input type="number" id="rec-day" min="1" max="31" value="1" required /></label>
+              <label class="toggle compact"><input type="checkbox" id="rec-sub" /><span class="sw"></span>這是訂閱服務</label>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn primary" id="rec-submit">加入</button>
+              <button type="button" class="btn ghost" id="rec-cancel" hidden>取消編輯</button>
+            </div>
+          </form>
         </div>
       </div>
     </section>
@@ -120,6 +166,14 @@
       <div class="verdict" id="st-verdict"></div>
 
       <div class="split even">
+        <div class="sheet report" id="st-report"></div>
+        <div class="sheet">
+          <div class="sheet-head"><h2>與上月比較</h2><span class="muted mono" id="st-compare-sub"></span></div>
+          <ol class="compare" id="st-compare"></ol>
+        </div>
+      </div>
+
+      <div class="split even">
         <div class="sheet">
           <div class="sheet-head"><h2>支出結構</h2></div>
           <div class="donut-wrap">
@@ -135,17 +189,79 @@
         </div>
       </div>
 
+      <div class="split even">
+        <div class="sheet">
+          <div class="sheet-head"><h2>消費日曆</h2><span class="muted mono">顏色越深花越多 · 紅點＝有超標</span></div>
+          <div class="calendar" id="st-calendar"></div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head"><h2>近 6 個月</h2>
+            <span class="legend-inline mono"><i class="sw-inc"></i>收入 <i class="sw-exp"></i>支出</span></div>
+          <div id="st-trend" class="trend-chart"></div>
+        </div>
+      </div>
+
       <div class="sheet">
         <div class="sheet-head"><h2>每日支出</h2><span class="muted mono" id="st-daily-avg"></span></div>
         <div id="st-daily" class="daily-chart"></div>
       </div>
     </section>
 
-    <!-- ================= 03 投資 ================= -->
+    <!-- ================= 03 目標 ================= -->
+    <section id="tab-goals" class="panel" role="tabpanel">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">03 / Goals</p>
+          <h1>目標</h1>
+        </div>
+      </header>
+
+      <div class="metrics">
+        <div class="metric"><span class="k">連續守住</span><span class="v pos" id="g-streak">0</span></div>
+        <div class="metric"><span class="k">最佳紀錄</span><span class="v" id="g-best">0</span></div>
+        <div class="metric"><span class="k">目標已存</span><span class="v" id="g-saved">0</span></div>
+        <div class="metric"><span class="k">成就徽章</span><span class="v" id="g-badges">0</span></div>
+      </div>
+
+      <div class="split">
+        <div class="sheet streak-card">
+          <div class="sheet-head"><h2>連續紀錄</h2><span class="muted mono">一天內沒有不必要消費＝守住</span></div>
+          <div class="streak-big"><b id="g-streak-big">0</b><span>天</span></div>
+          <p class="streak-msg" id="g-streak-msg"></p>
+          <div class="streak-days" id="g-streak-days"></div>
+          <div class="streak-axis mono"><span>14 天前</span><span>今天</span></div>
+        </div>
+
+        <div class="sheet">
+          <div class="sheet-head"><h2>儲蓄目標</h2></div>
+          <div class="goals" id="goal-list"></div>
+          <p class="empty" id="goal-empty">還沒有目標。存錢比較有動力的方式，就是知道為了什麼而存。</p>
+          <form id="goal-form" class="goal-form">
+            <input type="hidden" id="goal-id" />
+            <div class="field-row three">
+              <label class="field"><span>目標名稱</span><input type="text" id="goal-name" required maxlength="30" placeholder="日本旅行" /></label>
+              <label class="field"><span>目標金額</span><input type="number" id="goal-target" min="1" step="1" required placeholder="60000" /></label>
+              <label class="field"><span>期限</span><input type="date" id="goal-deadline" /></label>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn primary" id="goal-submit">新增目標</button>
+              <button type="button" class="btn ghost" id="goal-cancel" hidden>取消編輯</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head"><h2>成就徽章</h2><span class="muted mono" id="badge-count"></span></div>
+        <div class="badges" id="badge-list"></div>
+      </div>
+    </section>
+
+    <!-- ================= 04 投資 ================= -->
     <section id="tab-invest" class="panel" role="tabpanel">
       <header class="page-head">
         <div>
-          <p class="eyebrow">03 / Portfolio</p>
+          <p class="eyebrow">04 / Portfolio</p>
           <h1>投資</h1>
         </div>
         <button id="inv-refresh" class="btn primary">更新報價</button>
@@ -159,9 +275,44 @@
       </div>
 
       <div class="sheet">
+        <div class="sheet-head"><h2>淨資產</h2><span class="muted mono">現金 + 投資市值 · 近 12 個月</span></div>
+        <div class="nw">
+          <div class="nw-nums">
+            <div><span class="k">淨資產</span><b id="nw-total">0</b><small id="nw-change"></small></div>
+            <div><span class="k">現金</span><b id="nw-cash">0</b></div>
+            <div><span class="k">投資</span><b id="nw-invest">0</b></div>
+          </div>
+          <div id="nw-chart" class="nw-chart"></div>
+        </div>
+      </div>
+
+      <div class="sheet">
         <div class="sheet-head"><h2>持倉</h2><span class="muted mono" id="inv-status"></span></div>
         <div class="holdings" id="inv-list"></div>
         <p class="empty" id="inv-empty">尚未記錄任何投資</p>
+      </div>
+
+      <div class="split even">
+        <div class="sheet">
+          <div class="sheet-head"><h2>資產配置</h2></div>
+          <div class="alloc">
+            <div><h3 class="sub">依類型</h3>
+              <div class="donut-wrap small"><svg id="al-kind" viewBox="0 0 120 120" class="donut"></svg><ul class="legend" id="al-kind-legend"></ul></div></div>
+            <div><h3 class="sub">依市場</h3>
+              <div class="donut-wrap small"><svg id="al-market" viewBox="0 0 120 120" class="donut"></svg><ul class="legend" id="al-market-legend"></ul></div></div>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head"><h2>股利紀錄</h2><span class="muted mono" id="div-total"></span></div>
+          <form id="div-form" class="field-row three div-form">
+            <label class="field"><span>標的</span><select id="div-symbol" required></select></label>
+            <label class="field"><span>金額 (TWD)</span><input type="number" id="div-amount" min="1" step="1" required /></label>
+            <label class="field"><span>入帳日</span><input type="date" id="div-date" required /></label>
+            <div class="actions"><button type="submit" class="btn primary">記錄股利</button></div>
+          </form>
+          <ol class="div-list" id="div-list"></ol>
+          <p class="note">股利會同時記為一筆「投資收益」收入。</p>
+        </div>
       </div>
 
       <form id="inv-form" class="sheet">
@@ -183,33 +334,55 @@
           <label class="field"><span>平均成本</span><input type="number" id="inv-cost-price" min="0" step="any" required /></label>
           <label class="field"><span>手動價格</span><input type="number" id="inv-manual" min="0" step="any" placeholder="抓不到報價時使用" /></label>
         </div>
+        <div class="field-row three">
+          <label class="field"><span>跌破提醒價</span><input type="number" id="inv-alert-below" min="0" step="any" placeholder="選填" /></label>
+          <label class="field"><span>突破提醒價</span><input type="number" id="inv-alert-above" min="0" step="any" placeholder="選填" /></label>
+        </div>
         <div class="actions">
           <button type="submit" class="btn primary" id="inv-submit">加入持倉</button>
           <button type="button" class="btn ghost" id="inv-cancel" hidden>取消編輯</button>
         </div>
-        <p class="note">代號採 Yahoo Finance 格式：上市 <code>2330.TW</code>、上櫃 <code>6488.TWO</code>、美股 <code>VOO</code>。抓不到報價的基金可填手動價格。</p>
+        <p class="note">代號採 Yahoo Finance 格式：上市 <code>2330.TW</code>、上櫃 <code>6488.TWO</code>、美股 <code>VOO</code>。抓不到報價的基金可填手動價格。App 開著時每 10 分鐘自動更新報價，價格觸及提醒價會通知你。</p>
       </form>
     </section>
 
-    <!-- ================= 04 設定 / 雲端 ================= -->
+    <!-- ================= 05 設定 / 雲端 ================= -->
     <section id="tab-settings" class="panel" role="tabpanel">
       <header class="page-head">
         <div>
-          <p class="eyebrow">04 / Sync &amp; Rules</p>
+          <p class="eyebrow">05 / Sync &amp; Rules</p>
           <h1>設定</h1>
         </div>
       </header>
 
       <div class="split even">
-        <form class="sheet" id="settings-form">
-          <div class="sheet-head"><h2>預算與檢核規則</h2></div>
-          <label class="field"><span>每月總預算</span><input type="number" id="set-budget" min="0" step="1" /></label>
-          <h3 class="sub">每筆上限 · 超過即判定為不必要消費 · 留空不檢核</h3>
-          <div id="set-rules" class="rules"></div>
-          <label class="toggle"><input type="checkbox" id="set-roast" /><span class="sw"></span>嘲諷 / 誇獎機制</label>
-          <label class="toggle"><input type="checkbox" id="set-notify" /><span class="sw"></span>系統通知（App 在背景也會跳出）</label>
-          <div class="actions"><button type="submit" class="btn primary">儲存設定</button></div>
-        </form>
+        <div class="stack">
+          <form class="sheet" id="settings-form">
+            <div class="sheet-head"><h2>預算與檢核規則</h2></div>
+            <div class="field-row">
+              <label class="field"><span>每月總預算</span><input type="number" id="set-budget" min="0" step="1" /></label>
+              <label class="field"><span>期初現金（開始記帳前的存款）</span><input type="number" id="set-cash" step="1" /></label>
+            </div>
+            <h3 class="sub">每筆上限 · 超過即判定為不必要消費 · 留空不檢核</h3>
+            <div id="set-rules" class="rules"></div>
+            <label class="toggle"><input type="checkbox" id="set-roast" /><span class="sw"></span>嘲諷 / 誇獎機制</label>
+            <label class="toggle"><input type="checkbox" id="set-notify" /><span class="sw"></span>系統通知（App 在背景也會跳出）</label>
+            <div class="actions"><button type="submit" class="btn primary">儲存設定</button></div>
+          </form>
+
+          <div class="sheet">
+            <div class="sheet-head"><h2>分類管理</h2></div>
+            <h3 class="sub">支出分類</h3>
+            <div class="cat-edit" id="cat-expense"></div>
+            <h3 class="sub">收入分類</h3>
+            <div class="cat-edit" id="cat-income"></div>
+            <form class="inline" id="cat-form">
+              <select id="cat-type" aria-label="分類類型"><option value="expense">支出</option><option value="income">收入</option></select>
+              <input type="text" id="cat-name" maxlength="8" placeholder="新分類名稱，例如：寵物" required />
+              <button type="submit" class="btn">新增</button>
+            </form>
+          </div>
+        </div>
 
         <div class="sheet">
           <div class="sheet-head"><h2>雲端同步</h2><span class="muted mono">GitHub Gist</span></div>
@@ -226,6 +399,12 @@
           <div class="actions">
             <button type="button" id="file-export" class="btn">匯出 JSON</button>
             <label class="btn">匯入 JSON<input type="file" id="file-import" accept="application/json" hidden /></label>
+          </div>
+
+          <h3 class="sub">匯出到 Excel</h3>
+          <div class="actions">
+            <button type="button" id="csv-tx" class="btn">收支明細 CSV</button>
+            <button type="button" id="csv-inv" class="btn">投資持倉 CSV</button>
           </div>
 
           <h3 class="sub">報價代理</h3>
