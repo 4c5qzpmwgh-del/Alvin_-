@@ -319,17 +319,9 @@
       <div class="sheet chat" id="chat-box">
         <div class="sheet-head">
           <h2>AI 飲食顧問</h2>
-          <div class="tools"><span class="muted mono">Claude</span></div>
+          <div class="tools"><span class="muted mono" id="chat-mode">Claude</span></div>
         </div>
-        <div id="chat-setup" hidden>
-          <p class="note">AI 顧問使用你自己的 Claude API Key，直接從瀏覽器連線到 Anthropic。Key 只存在這台裝置，不會上傳到雲端同步。<br>
-            取得方式：到 <code>console.anthropic.com</code> → API Keys → Create Key（依用量計費，需先儲值）。</p>
-          <form id="chat-key-form" class="inline">
-            <input type="password" id="chat-key" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude API Key" />
-            <button type="submit" class="btn primary">儲存</button>
-          </form>
-        </div>
-        <div id="chat-main" hidden>
+        <div id="chat-main">
           <div class="chat-log" id="chat-log" aria-live="polite"></div>
           <div class="chips chat-quick" id="chat-quick">
             <button type="button" class="chip" data-q="照我今天剩下的熱量和蛋白質，晚餐吃什麼比較好？">晚餐吃什麼？</button>
@@ -339,7 +331,7 @@
             <button type="button" class="chip" data-q="這週想備餐，幫我規劃 5 天的午餐便當，附採買清單與預算。">一週備餐</button>
           </div>
           <form id="chat-form" class="chat-form">
-            <textarea id="chat-input" rows="2" placeholder="問 AI：怎麼煮比較好吃、外食怎麼選、今天還能吃什麼…（Enter 送出，Shift+Enter 換行）"></textarea>
+            <textarea id="chat-input" rows="2" placeholder="問 Claude：怎麼煮比較好吃、外食怎麼選、今天還能吃什麼…（Enter 送出，Shift+Enter 換行）"></textarea>
             <button type="submit" class="btn primary" id="chat-send">送出</button>
             <button type="button" class="btn" id="chat-stop" hidden>停止</button>
           </form>
@@ -348,6 +340,14 @@
             <span><button type="button" class="btn tiny ghost" id="chat-clear">清除對話</button><button type="button" class="btn tiny ghost" id="chat-rekey">更換金鑰</button></span>
           </div>
         </div>
+        <details id="chat-setup" class="chat-setup">
+          <summary class="mono muted">進階：有 Claude API Key 的話，可以直接在 App 內回答</summary>
+          <p class="note">API Key 只存在這台裝置，不會上傳到雲端同步；依用量計費。取得方式：<code>console.anthropic.com</code> → API Keys → Create Key。</p>
+          <form id="chat-key-form" class="inline">
+            <input type="password" id="chat-key" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude API Key" />
+            <button type="submit" class="btn">儲存</button>
+          </form>
+        </details>
       </div>
 
       <div class="split">

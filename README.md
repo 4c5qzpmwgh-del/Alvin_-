@@ -45,15 +45,13 @@
 
 ### AI 飲食顧問
 
-飲食頁的 AI 顧問使用 Anthropic 的 Claude（`claude-opus-5-5`），由瀏覽器直接連線，不經過任何伺服器：
+**預設：Claude 免費版（不需要 API Key）**
 
-1. 到 https://console.anthropic.com → **API Keys** → **Create Key**（需先在 Billing 儲值，依用量計費）
-2. 在飲食頁「AI 飲食顧問」貼上 `sk-ant-` 開頭的 Key
+輸入問題或點快速按鈕後，App 會把問題連同你的身體數據、今日營養、已吃的餐點、抽到的食譜和本月餐飲花費一起複製到剪貼簿，並開啟 claude.ai。在 Claude 分頁貼上（Ctrl/⌘ + V）送出即可，只需要一個 Claude 帳號（免費方案就行）。
 
-- Key 和對話紀錄只存在該裝置的 localStorage，**不會**進入雲端同步資料
-- 每次提問會自動附上你的身體數據、今日營養與已吃的餐點、目前抽到的食譜和本月餐飲花費，回答會依此個人化
-- 抽到餐點後按「問 AI 怎麼做更好」可直接詢問該餐點／食譜
-- 任何能打開這個網頁的人都能看到該瀏覽器裡的 Key，請只在自己的裝置上使用；不用時可按「更換金鑰」移除
+**進階：在 App 內直接回答**
+
+展開「進階」貼上自己的 Claude API Key（`console.anthropic.com` → API Keys，依用量計費），回答就會直接串流顯示在 App 裡。Key 只存在該裝置的 localStorage，不會進入雲端同步，也不會寫進程式碼。
 
 ### 成就徽章
 

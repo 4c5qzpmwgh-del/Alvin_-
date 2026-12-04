@@ -112,9 +112,14 @@ function bubble(msg) {
 export function renderChat() {
   const hasKey = !!getApiKey();
   $('chat-setup').hidden = hasKey;
-  $('chat-main').hidden = !hasKey;
-  if (!hasKey) return;
+  $('chat-mode').textContent = hasKey ? 'API · App 內回答' : '免費版 · claude.ai';
+  $('chat-rekey').hidden = !hasKey;
+  $('chat-send').textContent = hasKey ? '送出' : '問 Claude';
   const log = $('chat-log');
+  if (!hasKey) {
+    log.innerHTML = freeNote || '<p class="empty">輸入問題或點下面的按鈕，會自動附上你的身體數據、今日飲食與抽到的食譜，<br>複製後開啟 Claude 免費版，貼上（Ctrl/⌘ + V）送出即可。</p>';
+    return;
+  }
   log.innerHTML = history.length
     ? history.map(bubble).join('')
     : '<p class="empty">問我任何飲食問題：怎麼煮、外食怎麼選、今天還能吃什麼。<br>我看得到你的身體數據、今天吃了什麼和抽到的餐點。</p>';
@@ -140,9 +145,30 @@ function errorText(err) {
 }
 
 /** 送出一則訊息並串流顯示回覆 */
+let freeNote = '';
+
+/** 免費版：把問題連同個人資料複製到剪貼簿，開啟 claude.ai 讓使用者貼上 */
+function askFree(text) {
+  const prompt = `${SYSTEM}\n\n${buildContext()}${text}`;
+  // 必須在點擊當下開新分頁，否則會被瀏覽器擋下
+  const win = window.open('https://claude.ai/new', '_blank');
+  if (win) win.opener = null;
+  const done = ok => {
+    freeNote = `<div class="msg user"><p>${esc(text)}</p></div>
+      <div class="msg assistant"><p>${ok ? '已複製問題（含你的身體數據與今日飲食）。' : '無法自動複製，請手動選取下方文字複製。'}
+      ${win ? '在剛開啟的 Claude 分頁按 <b>Ctrl/⌘ + V</b> 貼上並送出。' : '請開啟 <b>claude.ai</b>，貼上並送出。'}</p>
+      <p class="muted">需要登入 Claude 帳號（免費方案即可）。</p></div>
+      ${ok ? '' : `<textarea class="free-copy" readonly>${esc(prompt)}</textarea>`}`;
+    renderChat();
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(prompt).then(() => done(true), () => done(false));
+  else done(false);
+}
+
 export async function send(text) {
   text = text.trim();
-  if (!text || streaming || !getApiKey()) return;
+  if (!text || streaming) return;
+  if (!getApiKey()) { askFree(text); return; }
   history.push({ role: 'user', content: text });
   saveHistory();
   renderChat();
@@ -212,7 +238,6 @@ export async function send(text) {
 export function askAboutMeal(meal) {
   const box = $('chat-box');
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (!getApiKey()) { $('chat-key').focus(); return; }
   const q = meal.recipe
     ? `我抽到「${meal.name}」，打算用${METHODS[meal.recipe.method].name}照這個食譜做。怎麼做會更好吃？溫度和時間有沒有要調整的？`
     : `我抽到「${meal.name}」，這餐怎麼吃比較健康？有沒有點餐或搭配的建議？`;
@@ -244,6 +269,7 @@ export function initChat() {
     if (b) send(b.dataset.q);
   });
   $('chat-clear').addEventListener('click', () => {
+    if (!getApiKey()) { freeNote = ''; renderChat(); return; }
     if (!history.length || !confirm('清除所有對話紀錄？')) return;
     history = [];
     saveHistory();

@@ -678,6 +678,9 @@ input::placeholder { color: #4a4c4f; }
 .msg.streaming::after { content: "▍"; color: var(--accent); animation: pulse 1s infinite; }
 .msg.error { align-self: flex-start; border-color: var(--neg); color: var(--neg); }
 .chat-quick { margin: 4px 0 10px; }
+.chat-setup { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.chat-setup summary { cursor: pointer; font-size: 11px; letter-spacing: .06em; margin-bottom: 10px; }
+.free-copy { width: 100%; min-height: 120px; font: inherit; font-size: 12px; color: var(--text-2); background: var(--bg-2); border: 1px solid var(--line-2); padding: 8px; }
 .chat-quick .chip:disabled { opacity: .4; cursor: default; }
 .chat-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: stretch; }
 .chat-form textarea { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--bg-2); border: 1px solid var(--line-2); padding: 10px 12px; resize: vertical; outline: none; min-height: 46px; }
