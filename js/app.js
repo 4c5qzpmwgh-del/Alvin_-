@@ -59,8 +59,6 @@ function moveIndicator(btn) {
 function switchTab(name, { instant = false } = {}) {
   if (!TABS.includes(name) || name === currentTab || switching) return;
   const from = $(`tab-${currentTab}`), to = $(`tab-${name}`);
-  const dir = TABS.indexOf(name) > TABS.indexOf(currentTab) ? 1 : -1;
-  const stage = $('stage');
 
   document.querySelectorAll('.tab').forEach(b => {
     const on = b.dataset.tab === name;
@@ -76,18 +74,14 @@ function switchTab(name, { instant = false } = {}) {
     from.classList.remove('active'); to.classList.add('active');
     return;
   }
+  // 交叉淡入淡出：舊頁淡出的同時，新頁淡入
   switching = true;
-  stage.style.setProperty('--dir', dir);
-  stage.classList.remove('switching'); void stage.offsetWidth; stage.classList.add('switching');
-
+  window.scrollTo({ top: 0 });
   from.classList.remove('active');
   from.classList.add('leaving');
-  setTimeout(() => {
-    from.classList.remove('leaving');
-    to.classList.add('active', 'entering');
-    window.scrollTo({ top: 0 });
-    setTimeout(() => { to.classList.remove('entering'); switching = false; }, 1100);
-  }, 260);
+  to.classList.add('active', 'entering');
+  setTimeout(() => { from.classList.remove('leaving'); switching = false; }, 300);
+  setTimeout(() => to.classList.remove('entering'), 600);
 
   if (name === 'invest') maybeAutoRefreshQuotes();
 }

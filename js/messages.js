@@ -46,31 +46,71 @@ const PRAISE_NORMAL = [
 const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 
 let box;
-/** 畫面內通知卡片 */
-export function toast(kind, tag, title, body, { big = false, ms = 6000, onClick, key } = {}) {
+const queue = [];
+let showing = null;
+
+/**
+ * 畫面內通知：右上角的小型通知條，一次只顯示一則，其餘排隊。
+ * 同 key 的通知會互相取代（例如預算警告只保留最新一則）。
+ */
+export function toast(kind, tag, title, body, { big = false, ms = 5000, onClick, key } = {}) {
+  const item = { kind, tag, title, body, big, ms, onClick, key };
+  if (key) {
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].key === key) queue.splice(i, 1);
+    if (showing?.item.key === key) { queue.unshift(item); showing.close(); return; }
+  }
+  // 嘲諷優先插隊
+  const firstCalm = queue.findIndex(q => q.kind !== 'roast');
+  if (kind === 'roast' && firstCalm >= 0) queue.splice(firstCalm, 0, item);
+  else queue.push(item);
+  if (queue.length > 5) queue.length = 5;
+  if (!showing) next(); else updateMore();
+}
+
+function updateMore() {
+  const head = showing?.el.querySelector('.head');
+  if (!head) return;
+  let more = head.querySelector('.more');
+  if (!queue.length) { more?.remove(); return; }
+  if (!more) { more = document.createElement('div'); more.className = 'more'; head.append(more); }
+  more.textContent = `還有 ${queue.length} 則`;
+}
+
+function next() {
+  const item = queue.shift();
+  if (!item) { showing = null; return; }
   box ||= document.getElementById('toasts');
-  if (key) box.querySelectorAll(`[data-key="${key}"]`).forEach(x => x.remove());
+  const { kind, tag, title, body, big, ms, onClick } = item;
+
   const el = document.createElement('div');
   el.className = `toast ${kind}${big ? ' big' : ''}`;
-  if (key) el.dataset.key = key;
   el.setAttribute('role', kind === 'roast' ? 'alert' : 'status');
   const mk = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; };
-  el.append(mk('tag', tag), mk('title', title));
+  const head = document.createElement('div');
+  head.className = 'head';
+  head.append(mk('tag', tag));
+  el.append(head, mk('title', title));
   if (body) el.append(mk('body', body));
   const life = document.createElement('span');
   life.className = 'life';
   life.style.animationDuration = `${ms}ms`;
   el.append(life);
 
-  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  let timer, closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    el.classList.add('out');
+    setTimeout(() => { el.remove(); next(); }, 220);
+  };
+  showing = { item, close, el };
   el.addEventListener('click', () => { onClick?.(); close(); });
-  const timer = setTimeout(close, ms);
-  el.addEventListener('mouseenter', () => { clearTimeout(timer); life.style.animationPlayState = 'paused'; }, { once: true });
-  el.addEventListener('mouseleave', () => setTimeout(close, 2500), { once: true });
-
-  box.append(el);
-  while (box.children.length > 4) box.firstElementChild.remove();
-  return el;
+  el.addEventListener('mouseenter', () => { clearTimeout(timer); life.style.animationPlayState = 'paused'; });
+  el.addEventListener('mouseleave', () => { timer = setTimeout(close, 1500); });
+  timer = setTimeout(close, ms);
+  box.replaceChildren(el);
+  updateMore();
 }
 
 function systemNotify(title, body) {
@@ -99,7 +139,7 @@ export function reactToExpense(tx) {
   };
   if (c.level === 'waste') {
     const pool = [...ROAST_TX, ...(ROAST_BY_CAT[tx.category] || []), ...(ROAST_BY_CAT[tx.category] || [])];
-    shout('roast', 'ROAST · 超標消費', fill(pick(pool), vars), fill(pick(ROAST_TX_ASK), vars), { big: true, ms: 9000 });
+    shout('roast', 'ROAST · 超標消費', fill(pick(pool), vars), fill(pick(ROAST_TX_ASK), vars), { big: true, ms: 6500 });
   } else if (c.level === 'saving') {
     shout('praise', 'PRAISE · 低於上限 20%', fill(pick(PRAISE_SAVING), vars), '', { ms: 6000 });
   } else if (c.level === 'normal') {
@@ -124,9 +164,9 @@ export function checkMonthlyBudget(force = false) {
     pct: Math.round(st.budgetRatio * 100),
   };
   if (st.budgetRatio > 1) {
-    shout('roast', 'ALERT · 預算超支', fill(pick(ROAST_BUDGET), vars), '從現在起，請把每一筆非必要支出都砍掉。', { big: true, ms: 10000, key: 'budget' });
+    shout('roast', 'ALERT · 預算超支', fill(pick(ROAST_BUDGET), vars), '從現在起，請把每一筆非必要支出都砍掉。', { big: true, ms: 7000, key: 'budget' });
   } else {
-    shout('roast', 'WARNING · 預算 80%', fill(pick(WARN_BUDGET), vars), '', { ms: 8000, key: 'budget' });
+    shout('roast', 'WARNING · 預算 80%', fill(pick(WARN_BUDGET), vars), '', { ms: 6000, key: 'budget' });
   }
   localStorage.setItem(seenKey, today);
 }

@@ -110,54 +110,29 @@ body::before { /* 細網格只在內容區出現 */
 .sync-state.err .dot { background: var(--neg); }
 
 /* ---------- 主舞台 / 分頁 ---------- */
-.stage { position: relative; z-index: 1; min-width: 0; padding: 40px clamp(20px, 4vw, 56px) 80px; overflow-x: clip; }
+.stage {
+  --stage-top: 72px; --stage-x: clamp(20px, 4vw, 56px);
+  position: relative; z-index: 1; min-width: 0; padding: var(--stage-top) var(--stage-x) 80px; overflow-x: clip;
+}
 .panel { display: none; max-width: 1120px; margin: 0 auto; }
 .panel.active { display: block; }
 
-/* 轉場：離場 → 進場，方向由 --dir 決定（1 = 往後一頁，-1 = 往前） */
-.panel.leaving { display: block; position: absolute; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); top: 40px; animation: page-out .32s var(--ease-in) forwards; pointer-events: none; }
-.panel.entering { animation: page-in .62s var(--ease) both; }
-.panel.entering .page-head,
-.panel.entering .metric,
-.panel.entering .verdict,
-.panel.entering .sheet { animation: rise .7s var(--ease) both; }
-.panel.entering .page-head { animation-delay: .04s; }
-.panel.entering .metric:nth-child(1) { animation-delay: .10s; }
-.panel.entering .metric:nth-child(2) { animation-delay: .14s; }
-.panel.entering .metric:nth-child(3) { animation-delay: .18s; }
-.panel.entering .metric:nth-child(4) { animation-delay: .22s; }
-.panel.entering .verdict { animation-delay: .24s; }
-.panel.entering .sheet { animation-delay: .28s; }
-.panel.entering .sheet + .sheet,
-.panel.entering .split + .sheet { animation-delay: .36s; }
-
-@keyframes page-out {
-  to { opacity: 0; transform: translateX(calc(var(--dir, 1) * -48px)); filter: blur(6px); }
+/* 轉場：淡出 → 淡入（交疊進行） */
+.panel.leaving {
+  display: block; position: absolute; top: var(--stage-top); left: var(--stage-x); right: var(--stage-x);
+  animation: fade-out .28s ease forwards; pointer-events: none;
 }
-@keyframes page-in {
-  from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 72px)); clip-path: inset(0 0 0 calc(50% - var(--dir, 1) * 50%)); }
-  to   { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
-}
+.panel.entering { animation: fade-in .45s ease .1s both; }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-in  { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: none; }
 }
 
-/* 轉場掃描線 */
-.stage::after {
-  content: ""; position: fixed; top: 0; left: var(--rail); right: 0; height: 1px; z-index: 20;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  transform: scaleX(0); transform-origin: left; opacity: 0;
-}
-.stage.switching::after { animation: scan .7s var(--ease); }
-@keyframes scan {
-  0% { transform: scaleX(0); opacity: 1; }
-  70% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
-}
-
 /* 頁首 */
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.page-head { display: flex; align-items: flex-end; justify-content: flex-start; gap: 28px; margin-bottom: 28px; padding-right: 340px; /* 右上角保留給通知 */ }
+.page-head > :not(:first-child) { margin-bottom: 2px; }
 .eyebrow { margin: 0 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
 .page-head h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 300; letter-spacing: .08em; line-height: 1; }
 
@@ -363,30 +338,41 @@ input::placeholder { color: #4a4c4f; }
 .toggle input:checked + .sw::after { transform: translateX(16px); background: var(--accent); }
 .toggle input:focus-visible + .sw { outline: 1px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- 通知 ---------- */
-#toasts { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 32px)); }
+/* ---------- 通知：右上角小型通知條 ---------- */
+#toasts {
+  position: fixed; top: 14px; right: 18px; z-index: 60;
+  width: min(320px, calc(100vw - 24px)); pointer-events: none;
+}
 .toast {
-  position: relative; overflow: hidden; cursor: pointer;
-  background: rgba(18, 20, 24, .92); backdrop-filter: blur(12px);
-  border: 1px solid var(--line-2); padding: 14px 16px 16px 18px;
-  animation: toast-in .5s var(--ease) both;
-  box-shadow: 0 20px 40px -12px rgba(0,0,0,.6);
+  position: relative; overflow: hidden; cursor: pointer; pointer-events: auto;
+  background: rgba(18, 20, 24, .94); backdrop-filter: blur(12px);
+  border: 1px solid var(--line-2); padding: 8px 12px 9px 14px;
+  animation: toast-in .35s var(--ease) both;
+  box-shadow: 0 10px 24px -10px rgba(0,0,0,.6);
 }
 .toast::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
 .toast.roast::before { background: var(--neg); }
 .toast.praise::before { background: var(--pos); }
-.toast .tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: .2em; color: var(--accent); }
+.toast .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.toast .tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: .18em; color: var(--accent); }
 .toast.roast .tag { color: var(--neg); }
 .toast.praise .tag { color: var(--pos); }
-.toast .title { font-size: 14px; font-weight: 600; margin: 4px 0 2px; }
-.toast .body { font-size: 13px; color: var(--text-2); line-height: 1.65; white-space: pre-line; }
-.toast .life { position: absolute; left: 0; bottom: 0; height: 1px; width: 100%; background: currentColor; color: var(--line-2); transform-origin: left; animation: life linear forwards; }
-.toast.roast.big { animation: toast-in .5s var(--ease) both, jolt .45s .5s; }
-.toast.out { animation: toast-out .3s var(--ease-in) forwards; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes toast-out { to { opacity: 0; transform: translateX(30px); } }
+.toast .more { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+.toast .title { font-size: 12.5px; font-weight: 500; line-height: 1.5; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.toast:hover .title { -webkit-line-clamp: unset; }
+.toast .body {
+  font-size: 11.5px; color: var(--text-2); line-height: 1.5; white-space: pre-line;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.toast:hover .body { -webkit-line-clamp: unset; }
+.toast .life { position: absolute; left: 0; bottom: 0; height: 1px; width: 100%; background: var(--line-2); transform-origin: left; animation: life linear forwards; }
+.toast.roast .life { background: var(--neg); opacity: .5; }
+.toast.roast.big { animation: toast-in .35s var(--ease) both, jolt .4s .35s; }
+.toast.out { animation: toast-out .22s ease forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes life { to { transform: scaleX(0); } }
-@keyframes jolt { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@keyframes jolt { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
 /* 數字跳動 */
 .v.tick { animation: tick .5s var(--ease); }
@@ -414,9 +400,7 @@ input::placeholder { color: #4a4c4f; }
   .tab { flex: 1; grid-template-columns: 1fr; justify-items: center; height: 58px; gap: 2px; padding: 0; }
   .tab i { font-size: 10px; }
   .tab em { display: none; }
-  .stage { padding: 24px 16px 110px; }
-  .panel.leaving { left: 16px; right: 16px; top: 24px; }
-  .stage::after { left: 0; }
+  .stage { --stage-top: 64px; --stage-x: 16px; padding-bottom: 110px; }
   .metrics { grid-template-columns: 1fr 1fr; }
   .metric:nth-child(3) { border-left: 0; }
   .metric:nth-child(n+3) { border-top: 1px solid var(--line); }
@@ -425,9 +409,10 @@ input::placeholder { color: #4a4c4f; }
   .legend { width: 100%; }
   .rules { grid-template-columns: 1fr; }
   .page-head h1 { font-size: 30px; }
+  .page-head { flex-direction: column; align-items: flex-start; gap: 14px; padding-right: 0; }
   .sheet { padding: 18px 16px; }
   .tx .ops { opacity: 1; }
-  #toasts { right: 16px; bottom: 76px; }
+  #toasts { top: calc(10px + env(safe-area-inset-top)); right: 12px; left: 12px; width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
