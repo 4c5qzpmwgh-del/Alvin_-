@@ -24,8 +24,9 @@
       <button class="tab active" role="tab" data-tab="ledger"><i>01</i><span>記賬</span><em>Ledger</em></button>
       <button class="tab" role="tab" data-tab="stats"><i>02</i><span>統計</span><em>Analytics</em></button>
       <button class="tab" role="tab" data-tab="goals"><i>03</i><span>目標</span><em>Goals</em></button>
-      <button class="tab" role="tab" data-tab="invest"><i>04</i><span>投資</span><em>Portfolio</em></button>
-      <button class="tab" role="tab" data-tab="settings"><i>05</i><span>設定</span><em>Sync</em></button>
+      <button class="tab" role="tab" data-tab="food"><i>04</i><span>飲食</span><em>Food</em></button>
+      <button class="tab" role="tab" data-tab="invest"><i>05</i><span>投資</span><em>Portfolio</em></button>
+      <button class="tab" role="tab" data-tab="settings"><i>06</i><span>設定</span><em>Sync</em></button>
     </nav>
 
     <div class="rail-foot">
@@ -257,11 +258,122 @@
       </div>
     </section>
 
-    <!-- ================= 04 投資 ================= -->
+    <!-- ================= 04 飲食 ================= -->
+    <section id="tab-food" class="panel" role="tabpanel">
+      <header class="page-head">
+        <div>
+          <p class="eyebrow">04 / Food</p>
+          <h1>飲食</h1>
+        </div>
+        <input type="date" id="food-date" class="month-pick" aria-label="選擇日期" />
+      </header>
+
+      <div class="metrics">
+        <div class="metric"><span class="k">每日目標 kcal</span><span class="v" id="fm-target">0</span></div>
+        <div class="metric">
+          <span class="k">已攝取 kcal</span><span class="v" id="fm-eaten">0</span>
+          <div class="meter"><div class="meter-fill" id="fm-bar"></div></div>
+        </div>
+        <div class="metric"><span class="k">剩餘 kcal</span><span class="v" id="fm-left">0</span></div>
+        <div class="metric"><span class="k">今日餐費</span><span class="v" id="fm-cost">0</span></div>
+      </div>
+
+      <div class="split">
+        <div class="sheet">
+          <div class="sheet-head"><h2>今天吃什麼</h2><span class="muted mono" id="food-slot-hint"></span></div>
+          <div class="food-cats" id="food-cats">
+            <button type="button" data-cat="healthy"><b>健康</b><em>Healthy</em><small></small></button>
+            <button type="button" data-cat="indulge"><b>放縱</b><em>Indulge</em><small></small></button>
+            <button type="button" data-cat="party"><b>聚會</b><em>Party</em><small></small></button>
+            <button type="button" data-cat="budget"><b>省錢</b><em>Budget</em><small></small></button>
+            <button type="button" data-cat="combo" class="wide"><b>食材搭配</b><em>Build a balanced plate</em><small></small></button>
+          </div>
+          <div class="chips food-slot" id="food-slot">
+            <button type="button" class="chip on" data-slot="auto">自動</button>
+            <button type="button" class="chip" data-slot="breakfast">早餐</button>
+            <button type="button" class="chip" data-slot="lunch">午餐</button>
+            <button type="button" class="chip" data-slot="dinner">晚餐</button>
+            <button type="button" class="chip" data-slot="snack">點心</button>
+          </div>
+          <div class="inline food-tools">
+            <input type="number" id="food-budget" min="0" step="10" placeholder="預算上限（選填）" aria-label="預算上限" />
+            <button type="button" class="btn" id="food-plan-btn">一鍵排今日菜單</button>
+          </div>
+        </div>
+
+        <div class="sheet food-result" id="food-result"></div>
+      </div>
+
+      <div class="sheet food-plan-box" id="food-plan"></div>
+
+      <div class="split">
+        <div class="sheet">
+          <div class="sheet-head"><h2>身體數據 · TDEE</h2></div>
+          <form id="food-profile">
+            <div class="field-row three">
+              <label class="field"><span>性別</span><select id="fp-sex"><option value="male">男</option><option value="female">女</option></select></label>
+              <label class="field"><span>年齡</span><input type="number" id="fp-age" min="10" max="100" step="1" placeholder="30" /></label>
+              <label class="field"><span>目標</span><select id="fp-goal"><option value="cut">減脂</option><option value="keep">維持</option><option value="bulk">增肌</option></select></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>身高 cm</span><input type="number" id="fp-height" min="100" max="250" step="0.1" placeholder="170" /></label>
+              <label class="field"><span>體重 kg</span><input type="number" id="fp-weight" min="25" max="300" step="0.1" placeholder="65" /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>體脂率 %</span><input type="number" id="fp-bf" min="3" max="70" step="0.1" placeholder="20" /></label>
+              <label class="field"><span>骨骼肌 kg</span><input type="number" id="fp-muscle" min="5" max="100" step="0.1" placeholder="28" /></label>
+            </div>
+            <label class="field"><span>活動量</span><select id="fp-activity"></select></label>
+            <div class="actions"><button type="submit" class="btn primary">計算 TDEE</button></div>
+            <label class="toggle"><input type="checkbox" id="fp-auto" /><span class="sw"></span>選好餐點時，自動記一筆「餐飲」支出</label>
+          </form>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head"><h2>每日營養規劃</h2><span class="muted mono">依 TDEE 計算</span></div>
+          <div id="fp-result"></div>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="sheet">
+          <div class="sheet-head"><h2>已攝取 / 差額</h2></div>
+          <div class="nutrients" id="food-nutrients"></div>
+          <div id="food-gap"></div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head"><h2>飲食紀錄</h2></div>
+          <ul class="tx-list" id="food-log"></ul>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2>菜單資料庫</h2>
+          <div class="tools">
+            <span class="muted mono" id="browse-count"></span>
+            <div class="filter" id="browse-cat">
+              <button type="button" class="f active" data-cat="all">全部</button>
+              <button type="button" class="f" data-cat="healthy">健康</button>
+              <button type="button" class="f" data-cat="indulge">放縱</button>
+              <button type="button" class="f" data-cat="party">聚會</button>
+              <button type="button" class="f" data-cat="budget">省錢</button>
+            </div>
+            <select id="browse-slot" class="month-pick" aria-label="時段">
+              <option value="all">全部時段</option><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option><option value="snack">點心</option>
+            </select>
+            <input type="search" id="browse-q" class="search" placeholder="搜尋餐點或食材" />
+          </div>
+        </div>
+        <p class="note">價格為 2026 年台灣常見售價，營養素為一般份量的估算值，僅供參考。</p>
+        <ul class="menu-list" id="browse-list"></ul>
+      </div>
+    </section>
+
+    <!-- ================= 05 投資 ================= -->
     <section id="tab-invest" class="panel" role="tabpanel">
       <header class="page-head">
         <div>
-          <p class="eyebrow">04 / Portfolio</p>
+          <p class="eyebrow">05 / Portfolio</p>
           <h1>投資</h1>
         </div>
         <button id="inv-refresh" class="btn primary">更新報價</button>
@@ -346,11 +458,11 @@
       </form>
     </section>
 
-    <!-- ================= 05 設定 / 雲端 ================= -->
+    <!-- ================= 06 設定 / 雲端 ================= -->
     <section id="tab-settings" class="panel" role="tabpanel">
       <header class="page-head">
         <div>
-          <p class="eyebrow">05 / Sync &amp; Rules</p>
+          <p class="eyebrow">06 / Sync &amp; Rules</p>
           <h1>設定</h1>
         </div>
       </header>

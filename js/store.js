@@ -25,6 +25,11 @@ function defaultData() {
     badges: {},         // { badgeId: unlockedAtISO }
     netWorthHistory: {},// { 'YYYY-MM': { invest } } 每月最後一次記錄的投資市值
     reportSeen: '',     // 已看過月報告的月份
+    food: {             // 飲食：身體數據與每日飲食紀錄
+      profile: { sex: 'male', age: '', height: '', weight: '', bodyFat: '', muscle: '', activity: 1.375, goal: 'keep' },
+      log: {},          // { 'YYYY-MM-DD': [{ id, name, slot, price, kcal, p, c, f, fiber, sodium, txId? }] }
+      autoExpense: false,
+    },
     settings: {
       monthlyBudget: 20000,
       initialCash: 0,
@@ -75,6 +80,12 @@ export function normalize(input) {
     quickItems: arr(input.quickItems) || base.quickItems,
     badges: obj(input.badges) || {},
     netWorthHistory: obj(input.netWorthHistory) || {},
+    food: {
+      ...base.food,
+      ...(obj(input.food) || {}),
+      profile: { ...base.food.profile, ...(obj(input.food?.profile) || {}) },
+      log: obj(input.food?.log) || {},
+    },
     settings: {
       ...base.settings,
       ...s,

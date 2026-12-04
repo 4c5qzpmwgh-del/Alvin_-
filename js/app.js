@@ -7,6 +7,7 @@ import { $, money, onChange } from './ui.js';
 import { initLedger, renderLedger } from './views/ledger.js';
 import { initStats, renderStats, setStatsMonth } from './views/stats.js';
 import { initGoals, renderGoalsPage } from './views/goals.js';
+import { initFood, renderFood } from './views/food.js';
 import { initInvest, renderInvest, maybeAutoRefreshQuotes } from './views/invest.js';
 import { initSettings, renderSettings } from './views/settings.js';
 import { initAutoSync } from './sync.js';
@@ -14,8 +15,8 @@ import { initAutoSync } from './sync.js';
 /* =========================================================
    分頁與轉場（交叉淡入淡出）
    ========================================================= */
-const TABS = ['ledger', 'stats', 'goals', 'invest', 'settings'];
-const RENDER = { ledger: renderLedger, stats: renderStats, goals: renderGoalsPage, invest: renderInvest, settings: renderSettings };
+const TABS = ['ledger', 'stats', 'goals', 'food', 'invest', 'settings'];
+const RENDER = { ledger: renderLedger, stats: renderStats, goals: renderGoalsPage, food: renderFood, invest: renderInvest, settings: renderSettings };
 let currentTab = 'ledger';
 let switching = false;
 
@@ -58,13 +59,13 @@ function initTabs() {
   document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   window.addEventListener('resize', () => moveIndicator(document.querySelector('.tab.active')));
 
-  // 鍵盤：← → 切換分頁，1–5 直接跳頁
+  // 鍵盤：← → 切換分頁，1–6 直接跳頁
   document.addEventListener('keydown', e => {
     if (e.target.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
     const i = TABS.indexOf(currentTab);
     if (e.key === 'ArrowRight') switchTab(TABS[Math.min(i + 1, TABS.length - 1)]);
     else if (e.key === 'ArrowLeft') switchTab(TABS[Math.max(i - 1, 0)]);
-    else if (/^[1-5]$/.test(e.key)) switchTab(TABS[Number(e.key) - 1]);
+    else if (/^[1-6]$/.test(e.key)) switchTab(TABS[Number(e.key) - 1]);
   });
 
   // 手機：左右滑動切換
@@ -175,6 +176,7 @@ initClock();
 initLedger();
 initStats();
 initGoals();
+initFood();
 initInvest();
 initSettings({ syncState: setSyncState });
 renderAll();
