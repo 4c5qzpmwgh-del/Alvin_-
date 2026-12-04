@@ -326,7 +326,3 @@ export const INGREDIENTS = RAW_INGREDIENTS.map(([name, group, unit, price, kcal,
   name, group, unit, price, kcal, p, c, f, fiber, sodium,
 }));
 
-export const COOK_METHODS = {
-  protein: ['清蒸', '水煮', '烤', '煎', '舒肥', '滷', '炒'],
-  veg: ['汆燙', '清炒', '蒜炒', '涼拌', '烤'],
-};

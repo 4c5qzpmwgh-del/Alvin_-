@@ -73,7 +73,7 @@ function initTabs() {
   const stage = $('stage');
   stage.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
   stage.addEventListener('touchend', e => {
-    if (e.target.closest('input, select, .chips, .quick-list, svg, .calendar')) return;
+    if (e.target.closest('input, select, textarea, .chips, .quick-list, svg, .calendar, .chat-log, .menu-list')) return;
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
     const i = TABS.indexOf(currentTab);

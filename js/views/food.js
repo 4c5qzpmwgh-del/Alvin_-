@@ -1,6 +1,8 @@
 // 04 飲食：今天吃什麼（隨機抽選／食材搭配／一鍵排菜單）、TDEE 與每日營養規劃、已攝取與差額
 import { getData, save, uid, deleteTransaction } from '../store.js';
-import { MEALS, INGREDIENTS, COOK_METHODS } from '../food-data.js';
+import { MEALS, INGREDIENTS } from '../food-data.js';
+import { METHODS, buildRecipe, pickSeason, vegVerb, proteinVerb } from '../recipes.js';
+import { askAboutMeal, renderChat, initChat } from './chat.js';
 import { toast, reactToExpense } from '../messages.js';
 import { streakInfo } from '../insights.js';
 import { $, money, esc, today, changed, setNum } from '../ui.js';
@@ -45,6 +47,7 @@ const state = {
   browseCat: 'all',
   browseSlot: 'all',
   query: '',
+  method: 'stove', // 食材搭配的烹煮方式
 };
 
 /* =========================================================
@@ -164,12 +167,10 @@ function buildCombo(slot, { cheap = false } = {}) {
     }
     return out;
   };
-  const rand = a => a[Math.floor(Math.random() * a.length)];
-
   if (slot === 'snack') {
     const parts = [{ ...choose('dairy')[0], qty: 1 }, { ...choose('fruit')[0], qty: 1 }];
     if (goal.kcal > 300) parts.push({ ...choose('fat')[0], qty: 1 });
-    return comboResult(parts, slot, '點心組合');
+    return comboResult(parts, slot);
   }
 
   const carb = choose('carb')[0];
@@ -191,8 +192,26 @@ function buildCombo(slot, { cheap = false } = {}) {
   }
   // 熱量還不夠就加一份好油
   if (best.sum.kcal < goal.kcal * 0.85) best.parts.push({ ...choose('fat')[0], qty: 1 });
-  const name = `${rand(COOK_METHODS.protein)}${protein.name}＋${carb.name}＋${rand(COOK_METHODS.veg)}${vegs.map(v => v.name).join('、')}`;
-  return comboResult(best.parts, slot, name);
+  return comboResult(best.parts, slot);
+}
+
+
+/** 依烹煮方式命名，例如「氣炸雞胸肉＋地瓜＋氣炸四季豆、甜椒」 */
+function comboName(parts, method) {
+  const protein = parts.find(p => p.group === 'protein');
+  const carb = parts.find(p => p.group === 'carb');
+  const vegs = parts.filter(p => p.group === 'veg');
+  if (!protein) return parts.map(p => p.name).join('＋') + '（點心組合）';
+  const pName = protein.name === '雞蛋' && method === 'steam' ? '蒸蛋' : `${proteinVerb(protein.name, method)}${protein.name}`;
+  return `${pName}＋${carb.name}＋${vegVerb(vegs.map(v => v.name), method)}${vegs.map(v => v.name).join('、')}`;
+}
+
+/** 換烹煮方式：同樣的食材，重新產生名稱與食譜 */
+function applyMethod(m, method) {
+  m.method = method;
+  m.name = comboName(m.parts, method);
+  m.recipe = buildRecipe(m.parts, method, m.season);
+  return m;
 }
 
 function sumParts(parts) {
@@ -201,12 +220,13 @@ function sumParts(parts) {
   return s;
 }
 
-function comboResult(parts, slot, name) {
+function comboResult(parts, slot) {
   const s = sumParts(parts);
   const fmtQty = q => (q === 1 ? '' : ` ×${q}`);
-  return {
+  return applyMethod({
     id: `combo-${uid()}`,
-    name,
+    parts,
+    season: pickSeason(),
     combo: true,
     slot,
     cats: ['healthy'],
@@ -215,7 +235,7 @@ function comboResult(parts, slot, name) {
     kcal: Math.round(s.kcal), p: Math.round(s.p), c: Math.round(s.c), f: Math.round(s.f),
     fiber: Math.round(s.fiber), sodium: Math.round(s.sodium),
     desc: parts.map(it => `${it.name}（${it.unit}${fmtQty(it.qty)}）`).join('、'),
-  };
+  }, state.method);
 }
 
 /** 一鍵排菜單：對還沒吃的時段隨機組合多次，挑最接近今日剩餘需求的一組 */
@@ -380,6 +400,8 @@ function renderPicker() {
   document.querySelectorAll('#food-cats button').forEach(b => b.classList.toggle('on', b.dataset.cat === state.cat));
   document.querySelectorAll('#food-slot .chip').forEach(b => b.classList.toggle('on', b.dataset.slot === state.slot));
   $('food-slot-hint').textContent = state.slot === 'auto' ? `現在是${SLOTS[autoSlot()]}時間` : '';
+  $('food-method').hidden = state.cat !== 'combo';
+  document.querySelectorAll('#food-method .chip').forEach(b => b.classList.toggle('on', b.dataset.method === state.method));
   const m = state.pick;
   const card = $('food-result');
   if (!m) {
@@ -401,11 +423,32 @@ function renderPicker() {
       <div><span>纖維</span><b>${Math.round(m.fiber)}g</b></div>
       <div><span>鈉</span><b>${money(m.sodium)}</b></div>
     </div>
+    ${m.recipe ? recipeHtml(m.recipe) : ''}
     <div class="actions">
       <button type="button" class="btn primary" id="fr-add">就吃這個</button>
       <button type="button" class="btn" id="fr-again">再抽一次</button>
+      <button type="button" class="btn ghost" id="fr-ask">問 AI 怎麼做更好</button>
     </div>`;
 }
+
+function recipeHtml(r) {
+  return `
+    <div class="recipe">
+      <div class="recipe-head"><b>食譜 · ${METHODS[r.method].name}</b><span class="mono muted">${esc(r.season)}風味 · 約 ${r.minutes} 分鐘</span></div>
+      ${r.notes.length ? `<p class="recipe-note">${r.notes.map(esc).join('<br>')}</p>` : ''}
+      <ol class="recipe-steps">${r.steps.map(s => `<li><span class="mono tag">${esc(s.tag)}</span><p>${esc(s.text)}</p>${s.min ? `<span class="mono min">${s.min} 分</span>` : '<span></span>'}</li>`).join('')}</ol>
+      <p class="recipe-tip">${esc(r.tip)}</p>
+    </div>`;
+}
+
+/** 把食譜轉成文字（給 AI 參考） */
+export function recipeText(m) {
+  if (!m) return '';
+  let t = `${m.name}\n食材：${m.desc}\n營養：${m.kcal} kcal、蛋白質 ${m.p}g、碳水 ${m.c}g、脂肪 ${m.f}g、鈉 ${m.sodium}mg、約 ${m.price} 元`;
+  if (m.recipe) t += `\n烹煮方式：${METHODS[m.recipe.method].name}\n` + m.recipe.steps.map((s, i) => `${i + 1}. ${s.text}`).join('\n');
+  return t;
+}
+export const currentPick = () => state.pick;
 
 function renderPlan() {
   const box = $('food-plan');
@@ -492,6 +535,7 @@ function renderBrowse() {
 
 export function renderFood() {
   renderProfile();
+  renderChat();
   renderPicker();
   renderPlan();
   renderIntake();
@@ -532,6 +576,7 @@ function spin() {
 }
 
 export function initFood() {
+  initChat();
   // 身體數據
   $('fp-activity').innerHTML = ACTIVITY.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('food-profile').addEventListener('submit', e => {
@@ -563,7 +608,17 @@ export function initFood() {
     state.slot = b.dataset.slot;
     renderPicker();
   });
+  $('food-method').addEventListener('click', e => {
+    const b = e.target.closest('[data-method]');
+    if (!b) return;
+    state.method = b.dataset.method;
+    // 已經抽到食材搭配 → 同樣的食材換成新的烹煮方式；否則直接抽一份
+    if (state.pick?.parts) { applyMethod(state.pick, state.method); renderPicker(); }
+    else if (state.cat === 'combo') spin();
+    else renderPicker();
+  });
   $('food-result').addEventListener('click', e => {
+    if (e.target.id === 'fr-ask' && state.pick) askAboutMeal(state.pick);
     if (e.target.id === 'fr-again') spin();
     if (e.target.id === 'fr-add' && state.pick) {
       if (state.date !== today()) state.date = today();
