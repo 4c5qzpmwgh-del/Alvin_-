@@ -152,9 +152,9 @@ function pickMeal(cat, slot, budget) {
 }
 
 /** 食材搭配：1 主食 + 1 蛋白質 + 2 蔬菜（+ 早餐乳品／點心水果），份量自動調整到這餐的目標 */
-function buildCombo(slot, { cheap = false } = {}) {
+function buildCombo(slot, { cheap = false, kcal = 0 } = {}) {
   const t = targets();
-  const goal = { kcal: slotTarget(slot) };
+  const goal = { kcal: kcal || slotTarget(slot) };
   goal.p = (t.p * goal.kcal) / t.kcal;
   const by = g => INGREDIENTS.filter(i => i.group === g);
   const choose = (g, n = 1) => {
@@ -238,7 +238,15 @@ function comboResult(parts, slot) {
   }, state.method);
 }
 
-/** 一鍵排菜單：對還沒吃的時段隨機組合多次，挑最接近今日剩餘需求的一組 */
+/** 某個類別在某時段可以選的餐點；該時段完全沒有這類餐點時，才從健康／省錢補上 */
+function slotPool(cat, slot, budget) {
+  const ok = m => !budget || m.price <= budget;
+  let pool = MEALS.filter(m => m.slots.includes(slot) && m.cats.includes(cat) && ok(m));
+  if (!pool.length) pool = MEALS.filter(m => m.slots.includes(slot) && (m.cats.includes('healthy') || m.cats.includes('budget')) && ok(m));
+  return pool.length ? pool : MEALS.filter(m => m.slots.includes(slot));
+}
+
+/** 一鍵排菜單：依上方選的類別（健康／放縱／聚會／省錢／食材搭配），排滿今天還沒吃的時段 */
 function planDay(cat, budget) {
   const eaten = new Set(dayLog().map(e => e.slot));
   const slots = Object.keys(SLOTS).filter(s => !eaten.has(s));
@@ -246,22 +254,45 @@ function planDay(cat, budget) {
   const rem = remaining();
   const goal = {};
   NUTRIENTS.forEach(([k]) => { goal[k] = Math.max(0, rem[k]); });
-  if (goal.kcal < 150) return { slots: [], meals: [], full: true };
+  if (goal.kcal < 150) return { cat, slots: [], meals: [], full: true };
 
-  const pools = Object.fromEntries(slots.map(s => {
-    // 聚會、放縱的早餐和點心選擇少，從健康／省錢補上，整天才不會全部爆量
-    let pool = MEALS.filter(m => m.slots.includes(s) && m.cats.includes(cat) && (!budget || m.price <= budget));
-    if (pool.length < 3 && cat !== 'healthy') pool = MEALS.filter(m => m.slots.includes(s) && (m.cats.includes('healthy') || m.cats.includes('budget')));
-    return [s, pool.length ? pool : MEALS.filter(m => m.slots.includes(s))];
-  }));
-  // 點心可以省略
+  // 剩下的熱量按時段比例分配
+  const shareSum = slots.reduce((sum, sl) => sum + SLOT_SHARE[sl], 0);
+  const slotKcal = Object.fromEntries(slots.map(sl => [sl, Math.max(150, goal.kcal * SLOT_SHARE[sl] / shareSum)]));
+
+  if (cat === 'combo') {
+    const cheap = budget > 0 && budget < 120;
+    return { cat, slots, slotKcal, meals: slots.map(sl => buildCombo(sl, { cheap, kcal: slotKcal[sl] })) };
+  }
+
+  const pools = Object.fromEntries(slots.map(sl => [sl, slotPool(cat, sl, budget)]));
   let best = null;
   for (let n = 0; n < 400; n++) {
-    const meals = slots.map(s => (s === 'snack' && Math.random() < 0.4 ? null : { ...pools[s][Math.floor(Math.random() * pools[s].length)], slot: s })).filter(Boolean);
-    const score = gapScore(dayTotals(meals), goal) + (cat === 'healthy' ? 0 : Math.random() * 0.6);
+    // 點心可以省略
+    const meals = slots.map(sl => (sl === 'snack' && Math.random() < 0.4 ? null : { ...pools[sl][Math.floor(Math.random() * pools[sl].length)], slot: sl })).filter(Boolean);
+    // 同一道不要一天出現兩次
+    const dup = new Set(meals.map(m => m.id)).size < meals.length;
+    const score = gapScore(dayTotals(meals), goal) + (cat === 'healthy' ? 0 : Math.random() * 0.6) + (dup ? 100 : 0);
     if (!best || score < best.score) best = { meals, score };
   }
-  return { slots, meals: best.meals, goal };
+  return { cat, slots, slotKcal, meals: best.meals, goal };
+}
+
+/** 菜單中換掉其中一道 */
+function rerollPlanItem(i) {
+  const p = state.plan;
+  const old = p.meals[i];
+  const budget = Number($('food-budget').value) || 0;
+  if (p.cat === 'combo') {
+    p.meals[i] = buildCombo(old.slot, { cheap: budget > 0 && budget < 120, kcal: p.slotKcal?.[old.slot] || old.kcal });
+    return;
+  }
+  const used = new Set(p.meals.map(m => m.id));
+  const pool = slotPool(p.cat, old.slot, budget).filter(m => !used.has(m.id));
+  if (!pool.length) return;
+  // 偏向熱量接近原本那道的選項，整天的營養才不會差太多
+  const next = weightedPick(pool, m => Math.exp(-Math.abs(m.kcal - old.kcal) / Math.max(old.kcal, 150) * 2) + 0.05);
+  p.meals[i] = { ...next, slot: old.slot };
 }
 
 /** 補足差額：找出加進去後最接近今日目標的 3 個選項 */
@@ -319,6 +350,20 @@ function addEntries(meals, { bulk = false } = {}) {
       toast('praise', 'FOOD · 達標', '今天的熱量剛剛好', p >= t.p * 0.9 ? '蛋白質也吃夠了，完美的一天。' : `蛋白質還差 ${Math.round(t.p - p)}g，睡前來杯豆漿？`, { ms: 5000, key: 'food' });
     }
   }
+  changed();
+}
+
+/** 把一筆飲食紀錄記成餐飲支出 */
+function bookEntry(id) {
+  const entry = dayLog().find(x => x.id === id);
+  if (!entry || entry.txId) return;
+  if (!(entry.price > 0)) { toast('info', 'FOOD', '先填上實際金額再記帳', '', { ms: 2500 }); return; }
+  const prevStreak = streakInfo(getData()).current;
+  const tx = { id: uid(), type: 'expense', amount: entry.price, category: '餐飲', date: state.date, note: `${SLOTS[entry.slot]}：${entry.name}` };
+  entry.txId = tx.id;
+  getData().transactions.push(tx);
+  save();
+  reactToExpense(tx, { prevStreak });
   changed();
 }
 
@@ -415,7 +460,7 @@ function renderPicker() {
     <div class="fr-name" id="fr-name">${esc(m.name)}</div>
     <p class="fr-desc">${esc(m.desc)}</p>
     <div class="fr-nums">
-      <div><span>價格</span><b>$${money(m.price)}</b></div>
+      <div><span>價格（可改）</span>${priceInput('id="fr-price"', m.price)}</div>
       <div><span>熱量</span><b>${money(m.kcal)}</b><em class="${Math.abs(diff) <= goalKcal * 0.15 ? 'pos' : diff > 0 ? 'neg' : 'warn'}">${diff > 0 ? '+' : '−'}${money(Math.abs(diff))}</em></div>
       <div><span>蛋白質</span><b>${Math.round(m.p)}g</b></div>
       <div><span>碳水</span><b>${Math.round(m.c)}g</b></div>
@@ -450,6 +495,8 @@ export function recipeText(m) {
 }
 export const currentPick = () => state.pick;
 
+const priceInput = (attrs, v) => `<label class="price-edit mono">$<input type="number" min="0" step="1" inputmode="numeric" ${attrs} value="${Math.round(v)}" aria-label="實際價格" /></label>`;
+
 function renderPlan() {
   const box = $('food-plan');
   const p = state.plan;
@@ -459,10 +506,16 @@ function renderPlan() {
     return;
   }
   const sum = dayTotals(p.meals);
+  const catName = p.cat === 'combo' ? `食材搭配（${METHODS[state.method].name}）` : CATS[p.cat].name;
   box.innerHTML = `
-    <h3 class="sub">為今天剩下的時段排好了 · ${money(sum.kcal)} kcal · $${money(sum.price)}</h3>
-    <ul class="plan-list">${p.meals.map(m => `
-      <li><span class="slot mono">${SLOTS[m.slot]}</span><b>${esc(m.name)}</b><span class="mono muted">${money(m.kcal)} kcal · 蛋白 ${m.p}g</span><span class="mono">$${money(m.price)}</span></li>`).join('')}
+    <h3 class="sub">${catName}菜單 · 今天剩下的時段 · ${money(sum.kcal)} kcal · <span id="plan-total">$${money(sum.price)}</span></h3>
+    <p class="note">價格是常見售價，可以直接改成實際付的金額再加入。</p>
+    <ul class="plan-list editable">${p.meals.map((m, i) => `
+      <li><span class="slot mono">${SLOTS[m.slot]}</span>
+        <div><b>${esc(m.name)}</b>${m.combo ? `<div class="mono muted">${esc(m.desc)}</div>` : ''}</div>
+        <span class="mono muted">${money(m.kcal)} kcal · 蛋白 ${m.p}g</span>
+        ${priceInput(`data-plan-price="${i}"`, m.price)}
+        <button type="button" class="btn tiny" data-reroll="${i}">換一道</button></li>`).join('')}
     </ul>
     <div class="actions"><button type="button" class="btn primary" id="plan-add">全部加入今日</button><button type="button" class="btn" id="plan-again">重新排</button><button type="button" class="btn ghost" id="plan-close">收起</button></div>`;
 }
@@ -504,7 +557,7 @@ function renderIntake() {
     return `<li class="tx-day"><span>${SLOTS[slot]}</span><span>${money(sub.kcal)} kcal</span></li>` + items.map(e => `
       <li class="food-entry">
         <div><b>${esc(e.name)}</b><div class="mono muted">${macroLine(e)}${e.txId ? '<span class="pos">已記帳</span>' : ''}</div></div>
-        <span class="mono">$${money(e.price)}</span>
+        <div class="entry-price">${priceInput(`data-entry-price="${e.id}"`, e.price)}${e.txId ? '' : `<button type="button" class="btn tiny ghost" data-book="${e.id}" title="記一筆餐飲支出">記帳</button>`}</div>
         <button type="button" class="icon-btn del" data-del="${e.id}" aria-label="移除 ${esc(e.name)}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       </li>`).join('');
   }).join('') : `<li class="empty">${isToday ? '今天還沒有記錄。抽一餐，或從下方菜單直接加入。' : '這天沒有飲食紀錄。'}</li>`;
@@ -621,6 +674,7 @@ export function initFood() {
     if (e.target.id === 'fr-ask' && state.pick) askAboutMeal(state.pick);
     if (e.target.id === 'fr-again') spin();
     if (e.target.id === 'fr-add' && state.pick) {
+      state.pick.price = Math.max(0, Math.round(Number($('fr-price')?.value) || 0));
       if (state.date !== today()) state.date = today();
       addEntries([state.pick]);
       toast('praise', 'FOOD', `${SLOTS[state.pick.slot]}決定吃「${state.pick.name}」`, '', { ms: 3000, low: true });
@@ -632,11 +686,19 @@ export function initFood() {
   // 一鍵排菜單
   $('food-plan-btn').addEventListener('click', () => {
     state.date = today();
-    state.plan = planDay(state.cat === 'combo' ? 'healthy' : state.cat, Number($('food-budget').value) || 0);
+    state.plan = planDay(state.cat, Number($('food-budget').value) || 0);
     if (!state.plan) toast('info', 'FOOD', '今天四個時段都記錄過了', '', { ms: 3000 });
     renderPlan();
   });
+  $('food-plan').addEventListener('input', e => {
+    const i = e.target.dataset.planPrice;
+    if (i == null || !state.plan) return;
+    state.plan.meals[i].price = Math.max(0, Number(e.target.value) || 0);
+    $('plan-total').textContent = `$${money(dayTotals(state.plan.meals).price)}`;
+  });
   $('food-plan').addEventListener('click', e => {
+    const r = e.target.closest('[data-reroll]');
+    if (r && state.plan) { rerollPlanItem(Number(r.dataset.reroll)); renderPlan(); return; }
     if (e.target.id === 'plan-again') $('food-plan-btn').click();
     if (e.target.id === 'plan-close') { state.plan = null; renderPlan(); }
     if (e.target.id === 'plan-add' && state.plan) {
@@ -648,7 +710,25 @@ export function initFood() {
 
   // 今日紀錄
   $('food-date').addEventListener('change', e => { state.date = e.target.value || today(); renderIntake(); });
+  // 修改實際價格：已記帳的會同步更新那筆支出
+  $('food-log').addEventListener('change', e => {
+    const id = e.target.dataset.entryPrice;
+    if (!id) return;
+    const entry = dayLog().find(x => x.id === id);
+    if (!entry) return;
+    entry.price = Math.max(0, Math.round(Number(e.target.value) || 0));
+    const tx = entry.txId && getData().transactions.find(t => t.id === entry.txId);
+    if (tx) {
+      if (entry.price > 0) tx.amount = entry.price;
+      else { getData().transactions = getData().transactions.filter(t => t.id !== tx.id); delete entry.txId; }
+    }
+    save();
+    changed();
+    toast('info', 'FOOD', `「${entry.name}」改為 $${money(entry.price)}`, tx ? '記帳金額也一併更新了。' : '', { ms: 2500, low: true });
+  });
   $('food-log').addEventListener('click', e => {
+    const bk = e.target.closest('[data-book]');
+    if (bk) { bookEntry(bk.dataset.book); return; }
     const b = e.target.closest('[data-del]');
     if (b) removeEntry(b.dataset.del);
   });

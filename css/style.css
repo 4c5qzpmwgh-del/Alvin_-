@@ -609,6 +609,13 @@ input::placeholder { color: #4a4c4f; }
 .plan-list .slot { color: var(--accent); font-size: 11px; }
 .plan-list b { font-weight: 400; font-size: 14px; }
 #food-gap .plan-list li { grid-template-columns: 64px 1fr auto; }
+.plan-list.editable li { grid-template-columns: 52px minmax(0, 1fr) auto 92px auto; }
+.plan-list.editable .mono.muted { font-size: 11px; }
+.price-edit { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: 12px; }
+.price-edit input { width: 76px; padding: 4px 6px; font-size: 13px; text-align: right; background: var(--bg); }
+.fr-nums .price-edit { margin-top: 2px; }
+.fr-nums .price-edit input { width: 80px; font-size: 16px; padding: 2px 6px; }
+.entry-price { display: flex; align-items: center; gap: 4px; }
 #food-gap .plan-list li > .muted { grid-column: 2; grid-row: 2; }
 
 .body-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); }
@@ -730,6 +737,9 @@ input::placeholder { color: #4a4c4f; }
   .chat-form { grid-template-columns: 1fr auto; }
   .plan-list li { grid-template-columns: 48px 1fr auto; }
   .plan-list li > .muted { grid-column: 2; grid-row: 2; }
+  .plan-list.editable li { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .plan-list.editable li > .price-edit { grid-column: 3; grid-row: 1; }
+  .plan-list.editable li > [data-reroll] { grid-column: 3; grid-row: 2; }
   .daily-chart text { display: none; }
   .mini-metrics { grid-template-columns: 1fr 1fr; }
   .mini-metrics div:nth-child(3) { border-left: 0; }
